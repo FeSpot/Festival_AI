@@ -22,7 +22,7 @@ PUBLIC_DATA_SERVICE_KEY = (
 MOBILE_APP = os.getenv("MOBILE_APP", "FestivalCongestionAI")
 MOBILE_OS = os.getenv("MOBILE_OS", "ETC")
 
-# 혼잡도 등급 기준
+# 혼잡도 등급 기준 (커밋 테스트)
 CONGESTION_LEVELS = [
     (0, 30, "여유"),
     (31, 60, "보통"),
