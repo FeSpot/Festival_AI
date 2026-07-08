@@ -1,0 +1,72 @@
+# Festival Congestion AI 기본틀
+
+부산 축제의 **시간대별 혼잡도**와 **축제장 반경 1km 주변 혼잡도**를 예측하기 위한 AI 파트 기본 프로젝트입니다.
+
+## 목표 기능
+
+- 축제 시작일~종료일 전체 기간에 대해 08:00~24:00 시간대별 혼잡도 예측
+- 축제장 내부 혼잡도 예측
+- 축제장 반경 1km 주변 장소별 혼잡도 예측
+- 결과를 백엔드/프론트에 넘길 수 있는 JSON 형태로 반환
+- 한국관광공사 TourAPI의 `eventstartdate`/`eventenddate` 날짜 형식 지원
+
+## 폴더 구조
+
+```text
+festival-congestion-ai/
+├─ data/
+│  ├─ raw/                    # 원본 데이터, 축제 기본 정보
+│  └─ processed/              # 학습용 전처리 데이터
+├─ models/                    # 학습된 모델 저장
+├─ src/
+│  ├─ config.py               # 환경변수, 공통 설정
+│  ├─ collect_tourapi.py       # 한국관광공사 OpenAPI 수집 코드
+│  ├─ features.py             # 시간대/특징 데이터 생성
+│  ├─ train_model.py           # 모델 학습
+│  ├─ predict.py               # 예측 함수
+│  └─ api.py                   # FastAPI 예측 서버
+├─ docs/
+│  └─ RUN_GUIDE.md             # 실행 순서
+├─ requirements.txt
+└─ .env.example
+```
+
+## 빠른 실행
+
+Windows PowerShell 기준입니다.
+
+```powershell
+cd festival-congestion-ai
+python -m venv .venv
+.venv\Scriptsctivate
+pip install -r requirements.txt
+copy .env.example .env
+python src/train_model.py
+python src/predict.py
+uvicorn src.api:app --reload
+```
+
+API 브서버 실행 후 라우저에서 아래 주소를 열면 됩니다.
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+## 주의
+
+`data/processed/historical_training_data.csv`는 공공데이터포털 부산교통공사 시간대별 승하차인원을 축제별 주변 역 기준으로 변환한 학습 데이터입니다.
+원천 CSV는 `data/raw/transit_ridership/`에 보관되고, 변환 과정은 `src/build_historical_training_data.py`에서 다시 실행할 수 있습니다.
+`.env`에 `PUBLIC_DATA_SERVICE_KEY` 또는 `WEATHER_SERVICE_KEY`를 넣으면 공공데이터포털 기상청 ASOS 시간자료도 함께 받아서 `temperature`, `rain_mm`, `is_rain`에 실제 과거 날씨를 반영합니다.
+
+## TourAPI 날짜 형식
+
+한국관광공사 TourAPI의 행사/축제 날짜는 `YYYYMMDD` 형식입니다.
+
+```json
+{
+  "eventstartdate": "20260801",
+  "eventenddate": "20260803"
+}
+```
+
+프로젝트 내부에서는 시작일과 종료일 차이로 `days`를 자동 계산해서 예측에 사용합니다. 따라서 2일, 3일, 10일 축제처럼 기간이 달라도 같은 방식으로 처리합니다.

@@ -1,0 +1,31 @@
+{
+  "festival_id": "busan_sea_festival",
+  "festival_name": "부산바다축제",
+  "eventstartdate": "20260801",
+  "eventenddate": "20260803",
+  "start_hour": 8,
+  "end_hour": 24,
+  "map_x": 129.1604,
+  "map_y": 35.1587,
+  "expected_total_visitors": 80000,
+  "main_event_hour": 19,
+  "temperature": 29,
+  "rain_mm": 0,
+  "nearby_places": [
+    {
+      "place_name": "해운대역 주변",
+      "category": "교통",
+      "distance_m": 420
+    },
+    {
+      "place_name": "축제장 입구 상권",
+      "category": "음식점",
+      "distance_m": 180
+    },
+    {
+      "place_name": "해변 카페 거리",
+      "category": "카페",
+      "distance_m": 550
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+# 실행 가이드
+
+## 1. VS Code에서 폴더 열기
+
+압축을 푼 뒤 VS Code에서 `festival-congestion-ai` 폴더를 엽니다.
+
+## 2. 가상환경 만들기
+
+```powershell
+python -m venv .venv
+```
+
+## 3. 가상환경 실행
+
+```powershell
+.venv\Scripts\activate
+```
+
+실행 정책 오류가 나오면 PowerShell에서 아래 명령어를 한 번 실행합니다.
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+## 4. 라이브러리 설치
+
+```powershell
+pip install -r requirements.txt
+```
+
+## 5. 환경변수 파일 만들기
+
+```powershell
+copy .env.example .env
+```
+
+`.env` 파일을 열고 `TOUR_API_KEY`에 공공데이터포털 서비스키를 넣습니다.
+
+## 6. 한국관광공사 TourAPI에서 축제 일정 가져오기
+
+TourAPI의 축제 날짜는 `eventstartdate`, `eventenddate`이며 `YYYYMMDD` 형식입니다.
+수집 코드는 이 값을 저장하면서 내부 예측용 `start_date`, `end_date`, `days`도 함께 계산합니다.
+축제 기간은 3일로 고정하지 않고 시작일~종료일 전체 기간을 사용합니다.
+
+부산 축제를 예시로 수집하려면 아래처럼 실행합니다. 부산 지역 코드는 `6`입니다.
+
+```powershell
+python src/collect_tourapi.py --mode festivals --event-start-date 20260801 --event-end-date 20261231 --area-code 6
+```
+
+축제 좌표 기준 주변 1km 장소를 수집하려면 아래처럼 실행합니다.
+
+```powershell
+python src/collect_tourapi.py --mode nearby
+```
+
+## 7. 모델 학습
+
+```powershell
+python src/train_model.py
+```
+
+성공하면 `models/congestion_model.joblib` 파일이 생성됩니다.
+
+## 8. 예측 테스트
+
+```powershell
+python src/predict.py
+```
+
+## 9. API 서버 실행
+
+```powershell
+uvicorn src.api:app --reload
+```
+
+브라우저에서 아래 주소를 열면 됩니다.
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+예측 요청은 `docs/example_request.json`처럼 `eventstartdate`, `eventenddate`를 넣어 보낼 수 있습니다.
+
+## 10. AI 담당자가 추가로 해야 할 일
+
+- 실제 부산 축제 장소 좌표 정리
+- 한국관광공사 OpenAPI 연결 확인
+- 주변 1km 장소 데이터 저장
+- 실제 방문자/혼잡도 기준 데이터 수집
+- 규칙 기반 혼잡도 점수를 실제 데이터 기반으로 개선

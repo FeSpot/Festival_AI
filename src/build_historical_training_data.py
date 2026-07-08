@@ -1,0 +1,711 @@
+"""Build historical festival congestion training data from public CSV files.
+
+Source:
+    data.go.kr - Busan Transportation Corporation hourly boarding/alighting data
+    https://www.data.go.kr/data/3057229/fileData.do
+
+The raw public data is station/date/hour ridership, not direct festival gate
+counts. This script converts nearby station ridership into a practical proxy
+for festival-area congestion.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Iterable
+from urllib.parse import unquote
+
+import pandas as pd
+import requests
+
+from config import PROCESSED_DIR, PUBLIC_DATA_SERVICE_KEY, RAW_DIR
+
+
+SOURCE_PAGE_URL = "https://www.data.go.kr/data/3057229/fileData.do"
+DOWNLOAD_URL_TEMPLATE = (
+    "https://www.data.go.kr/cmm/cmm/fileDownload.do"
+    "?atchFileId={file_id}&fileDetailSn=1&insertDataPrcus=N"
+)
+WEATHER_SOURCE_PAGE_URL = "https://www.data.go.kr/data/15057210/openapi.do"
+ASOS_HOURLY_URL = (
+    "https://apis.data.go.kr/1360000/AsosHourlyInfoService/getWthrDataList"
+)
+BUSAN_ASOS_STATION_ID = "159"
+
+RAW_TRANSIT_DIR = RAW_DIR / "transit_ridership"
+RAW_WEATHER_DIR = RAW_DIR / "weather_asos"
+OUTPUT_PATH = PROCESSED_DIR / "historical_training_data.csv"
+METADATA_PATH = PROCESSED_DIR / "historical_training_metadata.csv"
+WEATHER_OUTPUT_PATH = PROCESSED_DIR / "historical_weather_data.csv"
+
+PUBLIC_TRANSIT_FILES = {
+    2022: {
+        "file_id": "FILE_000000002682086",
+        "filename": "busan_metro_hourly_2022.csv",
+    },
+    2023: {
+        "file_id": "FILE_000000002871302",
+        "filename": "busan_metro_hourly_2023.csv",
+    },
+    2024: {
+        "file_id": "FILE_000000003092308",
+        "filename": "busan_metro_hourly_2024.csv",
+    },
+    2025: {
+        "file_id": "FILE_000000003585709",
+        "filename": "busan_metro_hourly_2025.csv",
+    },
+}
+
+TRAINING_COLUMNS = [
+    "festival_id",
+    "festival_name",
+    "date",
+    "festival_day",
+    "hour",
+    "time_label",
+    "day_of_week",
+    "is_weekend",
+    "is_lunch_time",
+    "is_dinner_time",
+    "is_night_time",
+    "is_opening_time",
+    "is_closing_time",
+    "is_main_event_time",
+    "temperature",
+    "rain_mm",
+    "is_rain",
+    "expected_total_visitors",
+    "nearby_place_count",
+    "nearby_avg_distance_m",
+    "distance_m",
+    "target_type",
+    "place_category",
+    "place_name",
+    "congestion_score",
+]
+
+
+@dataclass(frozen=True)
+class StationProxy:
+    station_name: str
+    place_name: str
+    distance_m: int
+    aliases: tuple[str, ...] = ()
+
+    @property
+    def match_names(self) -> tuple[str, ...]:
+        return (self.station_name, *self.aliases)
+
+
+@dataclass(frozen=True)
+class FestivalConfig:
+    festival_id: str
+    festival_name: str
+    expected_total_visitors: int
+    main_event_hour: int
+    temperature: float
+    rain_mm: float
+    stations: tuple[StationProxy, ...]
+
+
+FESTIVALS = {
+    "busan_sea_festival": FestivalConfig(
+        festival_id="busan_sea_festival",
+        festival_name="부산바다축제",
+        expected_total_visitors=80000,
+        main_event_hour=19,
+        temperature=29.0,
+        rain_mm=0.0,
+        stations=(
+            StationProxy("해운대", "해운대역 주변", 420),
+            StationProxy("중동", "중동역 주변", 650),
+            StationProxy("동백", "동백역 주변", 780),
+        ),
+    ),
+    "busan_rock_festival": FestivalConfig(
+        festival_id="busan_rock_festival",
+        festival_name="부산국제록페스티벌",
+        expected_total_visitors=65000,
+        main_event_hour=20,
+        temperature=22.0,
+        rain_mm=0.0,
+        stations=(
+            StationProxy("사상", "사상역 주변", 600),
+            StationProxy("덕포", "덕포역 주변", 900),
+            StationProxy("모라", "모라역 주변", 1100),
+        ),
+    ),
+    "busan_film_festival": FestivalConfig(
+        festival_id="busan_film_festival",
+        festival_name="부산국제영화제",
+        expected_total_visitors=120000,
+        main_event_hour=18,
+        temperature=21.0,
+        rain_mm=0.0,
+        stations=(
+            StationProxy("센텀시티", "센텀시티역 주변", 250),
+            StationProxy("벡스코", "벡스코역 주변", 600),
+            StationProxy("동백", "동백역 주변", 1000),
+        ),
+    ),
+}
+
+# Date basis:
+# - Historical periods can be any length; they are not limited to three days.
+# - BIFF dates use the full known festival period.
+# - Rock/Sea dates are explicit, editable project assumptions where a complete
+#   4-year date table was not present in the public ridership CSV itself.
+FESTIVAL_PERIODS = {
+    "busan_sea_festival": {
+        2022: ("2022-08-01", "2022-08-03", "project_2026_date_shift"),
+        2023: ("2023-08-01", "2023-08-03", "project_2026_date_shift"),
+        2024: ("2024-08-01", "2024-08-03", "project_2026_date_shift"),
+        2025: ("2025-08-01", "2025-08-03", "project_2026_date_shift"),
+    },
+    "busan_rock_festival": {
+        2022: ("2022-10-01", "2022-10-02", "known_2day_event"),
+        2023: ("2023-10-07", "2023-10-08", "manual_event_period"),
+        2024: ("2024-10-04", "2024-10-06", "manual_event_period"),
+        2025: ("2025-09-26", "2025-09-28", "manual_event_period"),
+    },
+    "busan_film_festival": {
+        2022: ("2022-10-05", "2022-10-14", "full_event_period"),
+        2023: ("2023-10-04", "2023-10-13", "full_event_period"),
+        2024: ("2024-10-02", "2024-10-11", "full_event_period"),
+        2025: ("2025-09-17", "2025-09-26", "full_event_period"),
+    },
+}
+
+HOURS = tuple(range(8, 24))
+HOUR_COLUMN_BY_HOUR = {
+    hour: (f"{hour:02d}시-{hour + 1:02d}시" if hour < 24 else "24시-01시")
+    for hour in HOURS
+}
+
+
+def parse_iso_date(value: str) -> date:
+    return datetime.strptime(value, "%Y-%m-%d").date()
+
+
+def daterange(start: date, end: date) -> Iterable[date]:
+    current = start
+    while current <= end:
+        yield current
+        current += timedelta(days=1)
+
+
+def download_public_csvs() -> dict[int, Path]:
+    RAW_TRANSIT_DIR.mkdir(parents=True, exist_ok=True)
+    paths: dict[int, Path] = {}
+
+    for year, info in PUBLIC_TRANSIT_FILES.items():
+        path = RAW_TRANSIT_DIR / info["filename"]
+        paths[year] = path
+        if path.exists() and path.stat().st_size > 0:
+            print(f"skip existing raw csv: {path}")
+            continue
+
+        url = DOWNLOAD_URL_TEMPLATE.format(file_id=info["file_id"])
+        print(f"download {year}: {url}")
+        response = requests.get(
+            url,
+            headers={"User-Agent": "festival-congestion-ai/1.0"},
+            timeout=60,
+        )
+        response.raise_for_status()
+
+        content = response.content
+        if content[:100].lstrip().lower().startswith(b"<!doctype html"):
+            raise RuntimeError(
+                f"Expected CSV but received HTML for {year}. Check {SOURCE_PAGE_URL}"
+            )
+
+        path.write_bytes(content)
+        print(f"saved raw csv: {path} ({path.stat().st_size:,} bytes)")
+
+    return paths
+
+
+def has_public_data_key() -> bool:
+    key = PUBLIC_DATA_SERVICE_KEY.strip()
+    if not key:
+        return False
+
+    placeholder_markers = (
+        "여기에",
+        "입력",
+        "너의",
+        "YOUR_",
+        "your_",
+        "SERVICE_KEY",
+        "service_key",
+        "API_KEY",
+        "api_key",
+        "공공데이터포털",
+        "서비스키",
+    )
+    return not any(marker in key for marker in placeholder_markers)
+
+
+def normalized_public_data_key() -> str:
+    return unquote(PUBLIC_DATA_SERVICE_KEY.strip())
+
+
+def weather_cache_path(start: date, end: date) -> Path:
+    return RAW_WEATHER_DIR / f"busan_asos_{start:%Y%m%d}_{end:%Y%m%d}.json"
+
+
+def load_cached_weather_items(path: Path) -> list[dict]:
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    items = payload.get("items", payload)
+    return items if isinstance(items, list) else [items]
+
+
+def extract_weather_items(payload: dict) -> list[dict]:
+    response = payload.get("response", {})
+    header = response.get("header", {})
+    result_code = str(header.get("resultCode", "")).strip()
+    result_msg = str(header.get("resultMsg", "")).strip()
+
+    if result_code and result_code not in {"00", "0"}:
+        raise RuntimeError(f"ASOS API error {result_code}: {result_msg}")
+
+    items = response.get("body", {}).get("items", {}).get("item", [])
+    if isinstance(items, dict):
+        return [items]
+    if isinstance(items, list):
+        return items
+    return []
+
+
+def request_weather_items(start: date, end: date) -> list[dict]:
+    params = {
+        "serviceKey": normalized_public_data_key(),
+        "pageNo": 1,
+        "numOfRows": 999,
+        "dataType": "JSON",
+        "dataCd": "ASOS",
+        "dateCd": "HR",
+        "startDt": f"{start:%Y%m%d}",
+        "startHh": f"{min(HOURS):02d}",
+        "endDt": f"{end:%Y%m%d}",
+        "endHh": f"{max(HOURS):02d}",
+        "stnIds": BUSAN_ASOS_STATION_ID,
+    }
+    response = requests.get(ASOS_HOURLY_URL, params=params, timeout=30)
+    response.raise_for_status()
+
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise RuntimeError(
+            "ASOS API did not return JSON. Check the public data service key."
+        ) from exc
+
+    return extract_weather_items(payload)
+
+
+def unique_weather_periods() -> list[tuple[date, date]]:
+    periods = {
+        (parse_iso_date(start_text), parse_iso_date(end_text))
+        for periods_by_year in FESTIVAL_PERIODS.values()
+        for start_text, end_text, _ in periods_by_year.values()
+    }
+    return sorted(periods)
+
+
+def to_float(value: object, default: float | None = None) -> float | None:
+    if value is None:
+        return default
+    text = str(value).strip()
+    if text == "":
+        return default
+    try:
+        return float(text)
+    except ValueError:
+        return default
+
+
+def normalize_weather_items(items: list[dict]) -> pd.DataFrame:
+    rows: list[dict[str, object]] = []
+
+    for item in items:
+        tm = pd.to_datetime(item.get("tm"), errors="coerce")
+        if pd.isna(tm):
+            continue
+
+        rows.append(
+            {
+                "date": tm.date().isoformat(),
+                "hour": int(tm.hour),
+                "temperature": to_float(item.get("ta")),
+                "rain_mm": to_float(item.get("rn"), 0.0),
+                "humidity_pct": to_float(item.get("hm")),
+                "wind_speed_mps": to_float(item.get("ws")),
+                "station_id": item.get("stnId", BUSAN_ASOS_STATION_ID),
+                "station_name": item.get("stnNm", "Busan"),
+                "source": WEATHER_SOURCE_PAGE_URL,
+            }
+        )
+
+    if not rows:
+        return pd.DataFrame(
+            columns=[
+                "date",
+                "hour",
+                "temperature",
+                "rain_mm",
+                "humidity_pct",
+                "wind_speed_mps",
+                "station_id",
+                "station_name",
+                "source",
+            ]
+        )
+
+    result = pd.DataFrame(rows)
+    return result.drop_duplicates(["date", "hour"], keep="last")
+
+
+def download_weather_data() -> pd.DataFrame:
+    RAW_WEATHER_DIR.mkdir(parents=True, exist_ok=True)
+    all_items: list[dict] = []
+    missing_cache_count = 0
+
+    for start, end in unique_weather_periods():
+        cache_path = weather_cache_path(start, end)
+        if cache_path.exists() and cache_path.stat().st_size > 0:
+            print(f"skip existing weather json: {cache_path}")
+            all_items.extend(load_cached_weather_items(cache_path))
+            continue
+
+        if not has_public_data_key():
+            missing_cache_count += 1
+            continue
+
+        print(f"download weather: {start} ~ {end}")
+        items = request_weather_items(start, end)
+        cache_path.write_text(
+            json.dumps(
+                {
+                    "source": WEATHER_SOURCE_PAGE_URL,
+                    "station_id": BUSAN_ASOS_STATION_ID,
+                    "start_date": start.isoformat(),
+                    "end_date": end.isoformat(),
+                    "items": items,
+                },
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        all_items.extend(items)
+
+    if missing_cache_count:
+        print(
+            "warning: weather data was not downloaded because "
+            "PUBLIC_DATA_SERVICE_KEY/WEATHER_SERVICE_KEY is not set."
+        )
+
+    return normalize_weather_items(all_items)
+
+
+def apply_weather(training_df: pd.DataFrame, weather_df: pd.DataFrame) -> pd.DataFrame:
+    if weather_df.empty:
+        return training_df
+
+    weather_features = weather_df[["date", "hour", "temperature", "rain_mm"]].rename(
+        columns={
+            "temperature": "observed_temperature",
+            "rain_mm": "observed_rain_mm",
+        }
+    )
+    result = training_df.merge(weather_features, on=["date", "hour"], how="left")
+
+    result["temperature"] = result["observed_temperature"].fillna(result["temperature"])
+    result["rain_mm"] = result["observed_rain_mm"].fillna(result["rain_mm"])
+    result["is_rain"] = (pd.to_numeric(result["rain_mm"], errors="coerce").fillna(0) > 0).astype(int)
+
+    return result.drop(columns=["observed_temperature", "observed_rain_mm"])
+
+
+def read_public_csv(path: Path) -> pd.DataFrame:
+    last_error: Exception | None = None
+    for encoding in ("utf-8-sig", "cp949", "euc-kr"):
+        try:
+            df = pd.read_csv(path, encoding=encoding, low_memory=False)
+            df.columns = [str(col).strip().lstrip("\ufeff") for col in df.columns]
+            return df
+        except UnicodeDecodeError as exc:
+            last_error = exc
+
+    raise UnicodeDecodeError(
+        "unknown",
+        b"",
+        0,
+        1,
+        f"Could not read {path} with utf-8-sig/cp949/euc-kr: {last_error}",
+    )
+
+
+def normalize_ridership(df: pd.DataFrame, path: Path) -> pd.DataFrame:
+    required = {"역명", "년월일", "구분", *HOUR_COLUMN_BY_HOUR.values()}
+    missing = sorted(required.difference(df.columns))
+    if missing:
+        raise ValueError(f"{path} is missing columns: {missing}")
+
+    keep_columns = ["역명", "년월일", "구분", *HOUR_COLUMN_BY_HOUR.values()]
+    result = df[keep_columns].copy()
+    result["역명"] = result["역명"].astype(str).str.strip()
+    result["년월일"] = pd.to_datetime(result["년월일"], errors="coerce").dt.date
+
+    for col in HOUR_COLUMN_BY_HOUR.values():
+        result[col] = pd.to_numeric(result[col], errors="coerce").fillna(0)
+
+    result = result.dropna(subset=["년월일"])
+    return result
+
+
+def build_station_alias_map(config: FestivalConfig) -> dict[str, str]:
+    alias_map: dict[str, str] = {}
+    for station in config.stations:
+        for name in station.match_names:
+            alias_map[name] = station.station_name
+    return alias_map
+
+
+def station_rows_for_period(
+    ridership: pd.DataFrame,
+    config: FestivalConfig,
+    start: date,
+    end: date,
+) -> pd.DataFrame:
+    alias_map = build_station_alias_map(config)
+    selected = ridership[
+        ridership["년월일"].between(start, end)
+        & ridership["역명"].isin(alias_map.keys())
+    ].copy()
+    selected["canonical_station"] = selected["역명"].map(alias_map)
+    return selected
+
+
+def count_for_station_date_hour(
+    station_rows: pd.DataFrame,
+    station_name: str,
+    current_date: date,
+    hour: int,
+) -> float:
+    hour_column = HOUR_COLUMN_BY_HOUR[hour]
+    matched = station_rows[
+        (station_rows["canonical_station"] == station_name)
+        & (station_rows["년월일"] == current_date)
+    ]
+    if matched.empty:
+        return 0.0
+    return float(matched[hour_column].sum())
+
+
+def time_features(current_date: date, hour: int, main_event_hour: int) -> dict[str, int | str]:
+    next_hour = 1 if hour == 24 else hour + 1
+    return {
+        "hour": hour,
+        "time_label": f"{hour:02d}:00~{next_hour:02d}:00",
+        "day_of_week": current_date.weekday(),
+        "is_weekend": int(current_date.weekday() >= 5),
+        "is_lunch_time": int(11 <= hour <= 13),
+        "is_dinner_time": int(17 <= hour <= 20),
+        "is_night_time": int(20 <= hour <= 23),
+        "is_opening_time": int(8 <= hour <= 10),
+        "is_closing_time": int(22 <= hour <= 24),
+        "is_main_event_time": int(hour == main_event_hour),
+    }
+
+
+def base_row(
+    config: FestivalConfig,
+    current_date: date,
+    festival_day: int,
+    hour: int,
+    nearby_count: int,
+    nearby_avg_distance: float,
+) -> dict[str, object]:
+    row: dict[str, object] = {
+        "festival_id": config.festival_id,
+        "festival_name": config.festival_name,
+        "date": current_date.isoformat(),
+        "festival_day": festival_day,
+        "temperature": config.temperature,
+        "rain_mm": config.rain_mm,
+        "is_rain": int(config.rain_mm > 0),
+        "expected_total_visitors": config.expected_total_visitors,
+        "nearby_place_count": nearby_count,
+        "nearby_avg_distance_m": round(nearby_avg_distance, 1),
+    }
+    row.update(time_features(current_date, hour, config.main_event_hour))
+    return row
+
+
+def scale_scores(df: pd.DataFrame) -> pd.DataFrame:
+    result = df.copy()
+    result["source_ridership_count"] = pd.to_numeric(
+        result["source_ridership_count"], errors="coerce"
+    ).fillna(0)
+
+    score_parts: list[pd.Series] = []
+    for _, group in result.groupby(["festival_id", "target_type"], sort=False):
+        max_count = group["source_ridership_count"].max()
+        if max_count <= 0:
+            score = pd.Series(0.0, index=group.index)
+        else:
+            score = 20 + (group["source_ridership_count"] / max_count) * 80
+        score_parts.append(score.clip(0, 100))
+
+    scores = pd.concat(score_parts).sort_index()
+    result["congestion_score"] = scores.round(1)
+    return result
+
+
+def build_training_rows(ridership_by_year: dict[int, pd.DataFrame]) -> tuple[pd.DataFrame, pd.DataFrame]:
+    rows: list[dict[str, object]] = []
+    metadata_rows: list[dict[str, object]] = []
+
+    for festival_id, config in FESTIVALS.items():
+        nearby_count = len(config.stations)
+        nearby_avg_distance = sum(s.distance_m for s in config.stations) / nearby_count
+
+        for year, (start_text, end_text, date_basis) in FESTIVAL_PERIODS[festival_id].items():
+            start = parse_iso_date(start_text)
+            end = parse_iso_date(end_text)
+            ridership = ridership_by_year[year]
+            station_rows = station_rows_for_period(ridership, config, start, end)
+            present_stations = sorted(station_rows["canonical_station"].dropna().unique())
+            missing_stations = [
+                station.station_name
+                for station in config.stations
+                if station.station_name not in present_stations
+            ]
+
+            if missing_stations:
+                print(
+                    f"warning: {festival_id} {year} missing stations: "
+                    f"{', '.join(missing_stations)}"
+                )
+
+            for festival_day, current_date in enumerate(daterange(start, end), start=1):
+                for hour in HOURS:
+                    station_counts = {
+                        station.station_name: count_for_station_date_hour(
+                            station_rows,
+                            station.station_name,
+                            current_date,
+                            hour,
+                        )
+                        for station in config.stations
+                    }
+
+                    festival_row = base_row(
+                        config,
+                        current_date,
+                        festival_day,
+                        hour,
+                        nearby_count,
+                        nearby_avg_distance,
+                    )
+                    festival_row.update(
+                        {
+                            "distance_m": 0,
+                            "target_type": "festival",
+                            "place_category": "festival_site",
+                            "place_name": "",
+                            "source_ridership_count": sum(station_counts.values()),
+                            "source_year": year,
+                            "source_stations": "|".join(
+                                station.station_name for station in config.stations
+                            ),
+                        }
+                    )
+                    rows.append(festival_row)
+
+                    for station in config.stations:
+                        nearby_row = base_row(
+                            config,
+                            current_date,
+                            festival_day,
+                            hour,
+                            nearby_count,
+                            nearby_avg_distance,
+                        )
+                        nearby_row.update(
+                            {
+                                "distance_m": station.distance_m,
+                                "target_type": "nearby",
+                                "place_category": "교통",
+                                "place_name": station.place_name,
+                                "source_ridership_count": station_counts[
+                                    station.station_name
+                                ],
+                                "source_year": year,
+                                "source_stations": station.station_name,
+                            }
+                        )
+                        rows.append(nearby_row)
+
+            metadata_rows.append(
+                {
+                    "festival_id": festival_id,
+                    "festival_name": config.festival_name,
+                    "year": year,
+                    "start_date": start.isoformat(),
+                    "end_date": end.isoformat(),
+                    "date_basis": date_basis,
+                    "stations": "|".join(station.station_name for station in config.stations),
+                    "missing_stations": "|".join(missing_stations),
+                    "source_page": SOURCE_PAGE_URL,
+                    "source_file": PUBLIC_TRANSIT_FILES[year]["filename"],
+                    "matched_raw_rows": len(station_rows),
+                }
+            )
+
+    df = pd.DataFrame(rows)
+    df = scale_scores(df)
+    df = df.sort_values(
+        ["festival_id", "source_year", "date", "hour", "target_type", "distance_m"]
+    ).reset_index(drop=True)
+
+    metadata = pd.DataFrame(metadata_rows)
+    return df, metadata
+
+
+def main() -> None:
+    raw_paths = download_public_csvs()
+    weather_df = download_weather_data()
+    ridership_by_year = {
+        year: normalize_ridership(read_public_csv(path), path)
+        for year, path in raw_paths.items()
+    }
+
+    training_df, metadata_df = build_training_rows(ridership_by_year)
+    training_df = apply_weather(training_df, weather_df)
+
+    metadata_df["weather_source_page"] = WEATHER_SOURCE_PAGE_URL if not weather_df.empty else ""
+    metadata_df["weather_station_id"] = BUSAN_ASOS_STATION_ID if not weather_df.empty else ""
+    metadata_df["weather_rows"] = len(weather_df)
+
+    PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+    training_df[TRAINING_COLUMNS].to_csv(OUTPUT_PATH, index=False, encoding="utf-8-sig")
+    metadata_df.to_csv(METADATA_PATH, index=False, encoding="utf-8-sig")
+    if not weather_df.empty:
+        weather_df.to_csv(WEATHER_OUTPUT_PATH, index=False, encoding="utf-8-sig")
+
+    print(f"saved training csv: {OUTPUT_PATH} ({len(training_df):,} rows)")
+    print(f"saved metadata csv: {METADATA_PATH} ({len(metadata_df):,} rows)")
+    if not weather_df.empty:
+        print(f"saved weather csv: {WEATHER_OUTPUT_PATH} ({len(weather_df):,} rows)")
+
+
+if __name__ == "__main__":
+    main()

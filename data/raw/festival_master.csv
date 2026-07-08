@@ -1,0 +1,4 @@
+festival_id,festival_name,eventstartdate,eventenddate,start_date,end_date,days,start_hour,end_hour,map_x,map_y,expected_total_visitors,main_event_hour,temperature,rain_mm
+busan_sea_festival,부산바다축제,20260801,20260803,2026-08-01,2026-08-03,3,8,24,129.1604,35.1587,80000,19,29,0
+busan_rock_festival,부산국제록페스티벌,20261002,20261004,2026-10-02,2026-10-04,3,8,24,128.9769,35.1751,65000,20,22,0
+busan_film_festival,부산국제영화제,20261001,20261003,2026-10-01,2026-10-03,3,8,24,129.1276,35.171,120000,18,21,0
