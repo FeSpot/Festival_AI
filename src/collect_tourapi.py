@@ -22,7 +22,7 @@ except ImportError:
     from features import format_tourapi_date, normalize_festival_period
 
 
-TOUR_API_BASE_URL = "https://apis.data.go.kr/B551011/KorService1"
+TOUR_API_BASE_URL = "https://apis.data.go.kr/B551011/KorService2"
 
 
 def request_tourapi(operation: str, params: dict[str, Any]) -> dict[str, Any]:
@@ -37,9 +37,31 @@ def request_tourapi(operation: str, params: dict[str, Any]) -> dict[str, Any]:
         "MobileApp": MOBILE_APP,
         "_type": "json",
     }
-    response = requests.get(url, params={**default_params, **params}, timeout=15)
-    response.raise_for_status()
-    return response.json()
+    try:
+        response = requests.get(url, params={**default_params, **params}, timeout=15)
+        response.raise_for_status()
+        data = response.json()
+    except requests.RequestException as exc:
+        status_code = getattr(getattr(exc, "response", None), "status_code", None)
+        status_text = f" status={status_code}" if status_code else ""
+        raise RuntimeError(
+            f"TourAPI request failed for {operation}{status_text} "
+            f"({type(exc).__name__}). Check network access and TOUR_API_KEY."
+        ) from None
+    except ValueError:
+        raise RuntimeError(
+            f"TourAPI returned a non-JSON response for {operation}."
+        ) from None
+
+    header = data.get("response", {}).get("header", {})
+    result_code = header.get("resultCode") or data.get("resultCode")
+    if result_code and result_code != "0000":
+        result_msg = header.get("resultMsg") or data.get("resultMsg") or "Unknown error"
+        raise RuntimeError(
+            f"TourAPI returned resultCode={result_code} for {operation}: {result_msg}"
+        )
+
+    return data
 
 
 def _extract_items(data: dict[str, Any]) -> list[dict[str, Any]]:
@@ -135,7 +157,6 @@ def search_festivals(
             "numOfRows": num_of_rows,
             "pageNo": page_no,
             "arrange": "A",
-            "listYN": "Y",
             "eventStartDate": format_tourapi_date(
                 event_start_date, "event_start_date"
             ),
@@ -149,7 +170,7 @@ def search_festivals(
         if sigungu_code is not None:
             params["sigunguCode"] = sigungu_code
 
-        data = request_tourapi("searchFestival1", params)
+        data = request_tourapi("searchFestival2", params)
         items = _extract_items(data)
         rows.extend(tourapi_festival_to_master_row(item) for item in items)
 
@@ -203,12 +224,11 @@ def get_location_based_places(
         "mapX": map_x,
         "mapY": map_y,
         "radius": radius,
-        "listYN": "Y",
     }
     if content_type_id is not None:
         params["contentTypeId"] = content_type_id
 
-    data = request_tourapi("locationBasedList1", params)
+    data = request_tourapi("locationBasedList2", params)
     rows = []
     for item in _extract_items(data):
         rows.append(
