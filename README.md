@@ -10,6 +10,12 @@
 - 결과를 백엔드/프론트에 넘길 수 있는 JSON 형태로 반환
 - 한국관광공사 TourAPI의 `eventstartdate`/`eventenddate` 날짜 형식 지원
 
+## 최근 추가된 내용
+
+- 한국관광공사 TourAPI에서 축제 일정과 주변 장소 데이터를 수집할 수 있습니다.
+- 축제별로 주변 1km 장소 데이터를 개별 CSV로 저장해 예측 시 바로 불러올 수 있습니다.
+- 예측 결과는 축제장 혼잡도와 주변 장소별 혼잡도를 함께 포함하는 JSON 구조로 반환됩니다.
+
 ## 폴더 구조
 
 ```text
@@ -38,7 +44,7 @@ Windows PowerShell 기준입니다.
 ```powershell
 cd festival-congestion-ai
 python -m venv .venv
-.venv\Scriptsctivate
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 copy .env.example .env
 python src/train_model.py
@@ -46,7 +52,7 @@ python src/predict.py
 uvicorn src.api:app --reload
 ```
 
-API 브서버 실행 후 라우저에서 아래 주소를 열면 됩니다.
+API 서버 실행 후 브라우저에서 아래 주소를 열면 됩니다.
 
 ```text
 http://127.0.0.1:8000/docs

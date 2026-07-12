@@ -42,6 +42,12 @@ TourAPI의 축제 날짜는 `eventstartdate`, `eventenddate`이며 `YYYYMMDD` �
 수집 코드는 이 값을 저장하면서 내부 예측용 `start_date`, `end_date`, `days`도 함께 계산합니다.
 축제 기간은 3일로 고정하지 않고 시작일~종료일 전체 기간을 사용합니다.
 
+최근 변경 내용은 다음 흐름입니다.
+
+- 축제 일정 수집: `data/raw/festival_master.csv`
+- 축제별 주변 1km 장소 수집: `data/raw/nearby_places/{festival_id}_nearby_1km.csv`
+- 예측 실행: `src/predict.py`가 축제 정보와 해당 축제의 주변 장소 CSV를 함께 읽어 예측합니다.
+
 부산 축제를 예시로 수집하려면 아래처럼 실행합니다. 부산 지역 코드는 `6`입니다.
 
 ```powershell
