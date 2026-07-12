@@ -1,12 +1,17 @@
 """Build historical festival congestion training data from public CSV files.
 
-Source:
+Sources:
     data.go.kr - Busan Transportation Corporation hourly boarding/alighting data
     https://www.data.go.kr/data/3057229/fileData.do
 
-The raw public data is station/date/hour ridership, not direct festival gate
-counts. This script converts nearby station ridership into a practical proxy
-for festival-area congestion.
+Optional local mobility sources:
+    data/raw/mobility/bus.csv
+    data/raw/mobility/road.csv
+    data/raw/mobility/footfall.csv
+
+The public sources are mobility proxies, not direct festival gate counts. The
+script combines every available channel and records which channels contributed
+to each score. Missing channels are never replaced with invented values.
 """
 
 from __future__ import annotations
@@ -37,6 +42,7 @@ BUSAN_ASOS_STATION_ID = "159"
 
 RAW_TRANSIT_DIR = RAW_DIR / "transit_ridership"
 RAW_WEATHER_DIR = RAW_DIR / "weather_asos"
+RAW_MOBILITY_DIR = RAW_DIR / "mobility"
 OUTPUT_PATH = PROCESSED_DIR / "historical_training_data.csv"
 METADATA_PATH = PROCESSED_DIR / "historical_training_metadata.csv"
 WEATHER_OUTPUT_PATH = PROCESSED_DIR / "historical_weather_data.csv"
@@ -85,8 +91,27 @@ TRAINING_COLUMNS = [
     "target_type",
     "place_category",
     "place_name",
+    "source_metro_count",
+    "source_bus_count",
+    "source_road_count",
+    "source_footfall_count",
+    "mobility_sources_used",
+    "mobility_source_count",
     "congestion_score",
 ]
+
+MOBILITY_SOURCE_FILES = {
+    "bus": RAW_MOBILITY_DIR / "bus.csv",
+    "road": RAW_MOBILITY_DIR / "road.csv",
+    "footfall": RAW_MOBILITY_DIR / "footfall.csv",
+}
+MOBILITY_WEIGHTS = {
+    "metro": 0.40,
+    "bus": 0.25,
+    "road": 0.15,
+    "footfall": 0.20,
+}
+MOBILITY_REQUIRED_COLUMNS = {"festival_id", "date", "hour", "count"}
 
 
 @dataclass(frozen=True)
@@ -388,7 +413,16 @@ def download_weather_data() -> pd.DataFrame:
             continue
 
         print(f"download weather: {start} ~ {end}")
-        items = request_weather_items(start, end)
+        try:
+            items = request_weather_items(start, end)
+        except requests.RequestException as exc:
+            status_code = getattr(getattr(exc, "response", None), "status_code", None)
+            detail = f"HTTP {status_code}" if status_code else type(exc).__name__
+            print(
+                f"warning: weather download failed for {start} ~ {end} "
+                f"({detail}); continuing without observed weather"
+            )
+            continue
         cache_path.write_text(
             json.dumps(
                 {
@@ -450,6 +484,78 @@ def read_public_csv(path: Path) -> pd.DataFrame:
         1,
         f"Could not read {path} with utf-8-sig/cp949/euc-kr: {last_error}",
     )
+
+
+def load_optional_mobility_sources() -> dict[str, pd.DataFrame]:
+    """Load validated, standardized mobility CSVs without fabricating gaps.
+
+    Required columns are festival_id,date,hour,count. target_type and
+    place_name are optional; omitted target_type defaults to festival. A nearby
+    record must include place_name so it cannot be attached to the wrong place.
+    """
+    sources: dict[str, pd.DataFrame] = {}
+    for source_name, path in MOBILITY_SOURCE_FILES.items():
+        if not path.exists():
+            print(f"optional mobility source not found: {path}")
+            continue
+
+        df = read_public_csv(path)
+        missing = sorted(MOBILITY_REQUIRED_COLUMNS.difference(df.columns))
+        if missing:
+            raise ValueError(f"{path} is missing columns: {missing}")
+
+        result = df.copy()
+        result["festival_id"] = result["festival_id"].astype(str).str.strip()
+        result["date"] = pd.to_datetime(result["date"], errors="coerce").dt.strftime("%Y-%m-%d")
+        result["hour"] = pd.to_numeric(result["hour"], errors="coerce")
+        result["count"] = pd.to_numeric(result["count"], errors="coerce")
+        if "target_type" not in result.columns:
+            result["target_type"] = "festival"
+        result["target_type"] = result["target_type"].fillna("festival").astype(str).str.strip()
+        if "place_name" not in result.columns:
+            result["place_name"] = ""
+        result["place_name"] = result["place_name"].fillna("").astype(str).str.strip()
+
+        invalid = (
+            result["date"].isna()
+            | result["hour"].isna()
+            | ~result["hour"].between(0, 23)
+            | result["count"].isna()
+            | (result["count"] < 0)
+            | ~result["target_type"].isin(["festival", "nearby"])
+            | ((result["target_type"] == "nearby") & (result["place_name"] == ""))
+        )
+        if invalid.any():
+            bad_rows = (result.index[invalid] + 2).tolist()[:10]
+            raise ValueError(f"{path} has invalid mobility rows: {bad_rows}")
+
+        keys = ["festival_id", "date", "hour", "target_type", "place_name"]
+        sources[source_name] = result.groupby(keys, as_index=False)["count"].sum()
+        print(f"loaded {source_name} mobility: {path} ({len(sources[source_name]):,} rows)")
+    return sources
+
+
+def apply_mobility_sources(
+    training_df: pd.DataFrame,
+    mobility_sources: dict[str, pd.DataFrame],
+) -> pd.DataFrame:
+    result = training_df.rename(columns={"source_ridership_count": "source_metro_count"}).copy()
+    keys = ["festival_id", "date", "hour", "target_type", "place_name"]
+    result["place_name"] = result["place_name"].fillna("").astype(str)
+
+    for source_name in ("bus", "road", "footfall"):
+        output_col = f"source_{source_name}_count"
+        source = mobility_sources.get(source_name)
+        if source is None:
+            result[output_col] = pd.NA
+            continue
+        result = result.merge(
+            source.rename(columns={"count": output_col}),
+            on=keys,
+            how="left",
+            validate="many_to_one",
+        )
+    return result
 
 
 def normalize_ridership(df: pd.DataFrame, path: Path) -> pd.DataFrame:
@@ -551,21 +657,35 @@ def base_row(
 
 def scale_scores(df: pd.DataFrame) -> pd.DataFrame:
     result = df.copy()
-    result["source_ridership_count"] = pd.to_numeric(
-        result["source_ridership_count"], errors="coerce"
-    ).fillna(0)
+    normalized_columns: dict[str, str] = {}
+    for source_name in MOBILITY_WEIGHTS:
+        count_col = f"source_{source_name}_count"
+        normalized_col = f"_{source_name}_normalized"
+        result[count_col] = pd.to_numeric(result[count_col], errors="coerce")
+        group_max = result.groupby(["festival_id", "target_type"])[count_col].transform("max")
+        result[normalized_col] = (result[count_col] / group_max.where(group_max > 0)).clip(0, 1)
+        normalized_columns[source_name] = normalized_col
 
-    score_parts: list[pd.Series] = []
-    for _, group in result.groupby(["festival_id", "target_type"], sort=False):
-        max_count = group["source_ridership_count"].max()
-        if max_count <= 0:
-            score = pd.Series(0.0, index=group.index)
-        else:
-            score = 20 + (group["source_ridership_count"] / max_count) * 80
-        score_parts.append(score.clip(0, 100))
+    weighted_sum = pd.Series(0.0, index=result.index)
+    available_weight = pd.Series(0.0, index=result.index)
+    sources_used: list[pd.Series] = []
+    for source_name, weight in MOBILITY_WEIGHTS.items():
+        values = result[normalized_columns[source_name]]
+        available = values.notna()
+        weighted_sum += values.fillna(0) * weight
+        available_weight += available.astype(float) * weight
+        sources_used.append(pd.Series(source_name, index=result.index).where(available, ""))
 
-    scores = pd.concat(score_parts).sort_index()
-    result["congestion_score"] = scores.round(1)
+    normalized_score = weighted_sum / available_weight.where(available_weight > 0)
+    result["congestion_score"] = (20 + normalized_score * 80).where(
+        normalized_score.notna(), 0
+    ).clip(0, 100).round(1)
+    source_frame = pd.concat(sources_used, axis=1)
+    result["mobility_sources_used"] = source_frame.apply(
+        lambda row: "|".join(value for value in row if value), axis=1
+    )
+    result["mobility_source_count"] = source_frame.ne("").sum(axis=1)
+    result = result.drop(columns=list(normalized_columns.values()))
     return result
 
 
@@ -671,7 +791,6 @@ def build_training_rows(ridership_by_year: dict[int, pd.DataFrame]) -> tuple[pd.
             )
 
     df = pd.DataFrame(rows)
-    df = scale_scores(df)
     df = df.sort_values(
         ["festival_id", "source_year", "date", "hour", "target_type", "distance_m"]
     ).reset_index(drop=True)
@@ -689,6 +808,9 @@ def main() -> None:
     }
 
     training_df, metadata_df = build_training_rows(ridership_by_year)
+    mobility_sources = load_optional_mobility_sources()
+    training_df = apply_mobility_sources(training_df, mobility_sources)
+    training_df = scale_scores(training_df)
     training_df = apply_weather(training_df, weather_df)
 
     metadata_df["weather_source_page"] = WEATHER_SOURCE_PAGE_URL if not weather_df.empty else ""
