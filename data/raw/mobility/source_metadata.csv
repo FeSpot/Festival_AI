@@ -1,0 +1,4 @@
+﻿source,provider,source_page,source_file,observation_basis,mapping_method,is_festival_day_observation
+bus,Busan Metropolitan City,https://www.data.go.kr/data/15123610/fileData.do,busan_bus_boarding_20230731.csv,2023-07-31 published route-stop half-hour profile,nearby stops aggregated and hourly profile transferred to festival dates,False
+road,Busan Metropolitan City,https://www.busan.go.kr/depart/trafficcensus0101/1671093,busan_traffic_2024.xlsx,2024 designated field traffic survey dates,nearby survey point directions aggregated and hourly profile transferred to festival dates,False
+footfall,Busan Haeundae-gu / Culture Big Data Platform,https://www.data.go.kr/data/1219435/linkedData.do,,full CSV requires authenticated platform download; public sample is insufficient,not used,False
