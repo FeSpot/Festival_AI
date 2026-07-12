@@ -111,35 +111,21 @@ def predict_festival_and_nearby(festival: dict, nearby_places: pd.DataFrame) -> 
     }
 
 
-DEMO_NEARBY_PLACES_BY_FESTIVAL = {
-    "busan_sea_festival": [
-        {"place_name": "해운대역 주변", "category": "교통", "distance_m": 420},
-        {"place_name": "중동역 주변", "category": "교통", "distance_m": 650},
-        {"place_name": "동백역 주변", "category": "교통", "distance_m": 780},
-    ],
-    "busan_rock_festival": [
-        {"place_name": "사상역 주변", "category": "교통", "distance_m": 600},
-        {"place_name": "덕포역 주변", "category": "교통", "distance_m": 900},
-        {"place_name": "모라역 주변", "category": "교통", "distance_m": 1100},
-    ],
-    "busan_film_festival": [
-        {"place_name": "센텀시티역 주변", "category": "교통", "distance_m": 250},
-        {"place_name": "벡스코역 주변", "category": "교통", "distance_m": 600},
-        {"place_name": "동백역 주변", "category": "교통", "distance_m": 1000},
-    ],
-}
+NEARBY_PLACE_COLUMNS = ["place_name", "category", "distance_m"]
 
 
-def build_demo_nearby_places(festival_id: str) -> pd.DataFrame:
-    rows = DEMO_NEARBY_PLACES_BY_FESTIVAL.get(festival_id, [])
-    return pd.DataFrame(rows, columns=["place_name", "category", "distance_m"])
+def load_nearby_places_for_festival(festival_id: str) -> pd.DataFrame:
+    nearby_path = RAW_DIR / "nearby_places" / f"{festival_id}_nearby_1km.csv"
+    if not nearby_path.exists():
+        return pd.DataFrame(columns=NEARBY_PLACE_COLUMNS)
+    return pd.read_csv(nearby_path)
 
 
 def demo() -> None:
     festivals = pd.read_csv(RAW_DIR / "festival_master.csv")
     festival = festivals.iloc[0].to_dict()
 
-    nearby_places = build_demo_nearby_places(str(festival.get("festival_id", "")))
+    nearby_places = load_nearby_places_for_festival(str(festival.get("festival_id", "")))
     result = predict_festival_and_nearby(festival, nearby_places)
 
     print(json.dumps(result, ensure_ascii=False, indent=2)[:5000])
