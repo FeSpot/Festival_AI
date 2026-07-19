@@ -3,6 +3,7 @@
 Sources:
     data.go.kr - Busan Transportation Corporation hourly boarding/alighting data
     https://www.data.go.kr/data/3057229/fileData.do
+    BIFF official closing reports - annual festival admissions
 
 Optional local mobility sources:
     data/raw/mobility/bus.csv
@@ -43,6 +44,7 @@ BUSAN_ASOS_STATION_ID = "159"
 RAW_TRANSIT_DIR = RAW_DIR / "transit_ridership"
 RAW_WEATHER_DIR = RAW_DIR / "weather_asos"
 RAW_MOBILITY_DIR = RAW_DIR / "mobility"
+RAW_VISITOR_COUNT_PATH = RAW_DIR / "visitor_counts" / "festival_attendance.csv"
 OUTPUT_PATH = PROCESSED_DIR / "historical_training_data.csv"
 METADATA_PATH = PROCESSED_DIR / "historical_training_metadata.csv"
 WEATHER_OUTPUT_PATH = PROCESSED_DIR / "historical_weather_data.csv"
@@ -85,6 +87,9 @@ TRAINING_COLUMNS = [
     "rain_mm",
     "is_rain",
     "expected_total_visitors",
+    "source_visitor_count",
+    "visitor_count_scope",
+    "visitor_count_source",
     "nearby_place_count",
     "nearby_avg_distance_m",
     "distance_m",
@@ -112,6 +117,13 @@ MOBILITY_WEIGHTS = {
     "footfall": 0.20,
 }
 MOBILITY_REQUIRED_COLUMNS = {"festival_id", "date", "hour", "count"}
+VISITOR_COUNT_REQUIRED_COLUMNS = {
+    "festival_id",
+    "year",
+    "visitor_count",
+    "count_scope",
+    "source_page",
+}
 
 
 @dataclass(frozen=True)
@@ -486,6 +498,131 @@ def read_public_csv(path: Path) -> pd.DataFrame:
     )
 
 
+def load_observed_visitor_counts() -> pd.DataFrame:
+    """Load traceable annual attendance totals without inventing missing years."""
+    if not RAW_VISITOR_COUNT_PATH.exists():
+        print(f"optional visitor count source not found: {RAW_VISITOR_COUNT_PATH}")
+        return pd.DataFrame(columns=sorted(VISITOR_COUNT_REQUIRED_COLUMNS))
+
+    result = read_public_csv(RAW_VISITOR_COUNT_PATH).copy()
+    missing = sorted(VISITOR_COUNT_REQUIRED_COLUMNS.difference(result.columns))
+    if missing:
+        raise ValueError(f"{RAW_VISITOR_COUNT_PATH} is missing columns: {missing}")
+
+    result["festival_id"] = result["festival_id"].astype(str).str.strip()
+    result["year"] = pd.to_numeric(result["year"], errors="coerce")
+    result["visitor_count"] = pd.to_numeric(
+        result["visitor_count"], errors="coerce"
+    )
+    result["count_scope"] = result["count_scope"].astype(str).str.strip()
+    result["source_page"] = result["source_page"].astype(str).str.strip()
+
+    invalid = (
+        ~result["festival_id"].isin(FESTIVALS)
+        | result["year"].isna()
+        | result["visitor_count"].isna()
+        | (result["visitor_count"] <= 0)
+        | (result["count_scope"] == "")
+        | (result["source_page"] == "")
+    )
+    if invalid.any():
+        bad_rows = (result.index[invalid] + 2).tolist()[:10]
+        raise ValueError(f"{RAW_VISITOR_COUNT_PATH} has invalid rows: {bad_rows}")
+
+    result["year"] = result["year"].astype(int)
+    result["visitor_count"] = result["visitor_count"].astype(int)
+    if result.duplicated(["festival_id", "year"]).any():
+        raise ValueError(
+            f"{RAW_VISITOR_COUNT_PATH} has duplicate festival_id/year rows"
+        )
+
+    print(
+        f"loaded observed visitor counts: {RAW_VISITOR_COUNT_PATH} "
+        f"({len(result):,} rows)"
+    )
+    return result
+
+
+def apply_observed_visitor_counts(
+    training_df: pd.DataFrame,
+    visitor_counts: pd.DataFrame,
+) -> pd.DataFrame:
+    result = training_df.copy()
+    if visitor_counts.empty:
+        result["source_visitor_count"] = pd.NA
+        result["visitor_count_scope"] = ""
+        result["visitor_count_source"] = ""
+        return result
+
+    source = visitor_counts.rename(
+        columns={
+            "year": "source_year",
+            "visitor_count": "source_visitor_count",
+            "count_scope": "visitor_count_scope",
+            "source_page": "visitor_count_source",
+        }
+    )[
+        [
+            "festival_id",
+            "source_year",
+            "source_visitor_count",
+            "visitor_count_scope",
+            "visitor_count_source",
+        ]
+    ]
+    result = result.merge(
+        source,
+        on=["festival_id", "source_year"],
+        how="left",
+        validate="many_to_one",
+    )
+    result["source_visitor_count"] = result["source_visitor_count"].astype("Int64")
+    observed = result["source_visitor_count"].notna()
+    result.loc[observed, "expected_total_visitors"] = result.loc[
+        observed, "source_visitor_count"
+    ]
+    result["expected_total_visitors"] = result["expected_total_visitors"].astype(int)
+    result["visitor_count_scope"] = result["visitor_count_scope"].fillna("")
+    result["visitor_count_source"] = result["visitor_count_source"].fillna("")
+    return result
+
+
+def add_visitor_count_metadata(
+    metadata_df: pd.DataFrame,
+    visitor_counts: pd.DataFrame,
+) -> pd.DataFrame:
+    if visitor_counts.empty:
+        result = metadata_df.copy()
+        result["source_visitor_count"] = pd.NA
+        result["visitor_count_scope"] = ""
+        result["visitor_count_source"] = ""
+        return result
+
+    source = visitor_counts.rename(
+        columns={
+            "visitor_count": "source_visitor_count",
+            "count_scope": "visitor_count_scope",
+            "source_page": "visitor_count_source",
+        }
+    )[
+        [
+            "festival_id",
+            "year",
+            "source_visitor_count",
+            "visitor_count_scope",
+            "visitor_count_source",
+        ]
+    ]
+    result = metadata_df.merge(
+        source,
+        on=["festival_id", "year"],
+        how="left",
+        validate="one_to_one",
+    )
+    result["source_visitor_count"] = result["source_visitor_count"].astype("Int64")
+    return result
+
+
 def load_optional_mobility_sources() -> dict[str, pd.DataFrame]:
     """Load validated, standardized mobility CSVs without fabricating gaps.
 
@@ -808,6 +945,9 @@ def main() -> None:
     }
 
     training_df, metadata_df = build_training_rows(ridership_by_year)
+    visitor_counts = load_observed_visitor_counts()
+    training_df = apply_observed_visitor_counts(training_df, visitor_counts)
+    metadata_df = add_visitor_count_metadata(metadata_df, visitor_counts)
     mobility_sources = load_optional_mobility_sources()
     training_df = apply_mobility_sources(training_df, mobility_sources)
     training_df = scale_scores(training_df)

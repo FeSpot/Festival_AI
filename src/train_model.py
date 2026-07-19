@@ -7,7 +7,6 @@ import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_absolute_error, r2_score
-from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
@@ -56,6 +55,30 @@ def load_training_data() -> pd.DataFrame:
     return pd.read_csv(TRAINING_DATA_PATH)
 
 
+def split_by_latest_year(
+    df: pd.DataFrame,
+) -> tuple[pd.Series, pd.Series, list[int], int]:
+    """Use every year before the latest for training and the latest for evaluation."""
+    if "date" not in df.columns:
+        raise ValueError("Training data must contain a 'date' column for yearly evaluation.")
+
+    parsed_dates = pd.to_datetime(df["date"], errors="coerce")
+    if parsed_dates.isna().any():
+        invalid_rows = int(parsed_dates.isna().sum())
+        raise ValueError(f"Training data contains {invalid_rows} invalid date value(s).")
+
+    years = parsed_dates.dt.year.astype(int)
+    available_years = sorted(years.unique().tolist())
+    if len(available_years) < 2:
+        raise ValueError("Yearly evaluation requires training data from at least two years.")
+
+    evaluation_year = available_years[-1]
+    training_years = available_years[:-1]
+    train_mask = years < evaluation_year
+    evaluation_mask = years == evaluation_year
+    return train_mask, evaluation_mask, training_years, evaluation_year
+
+
 def train() -> None:
     df = load_training_data()
 
@@ -69,6 +92,19 @@ def train() -> None:
 
     X = df[NUMERIC_FEATURES + CATEGORICAL_FEATURES]
     y = df[TARGET]
+
+    train_mask, evaluation_mask, training_years, evaluation_year = (
+        split_by_latest_year(df)
+    )
+    X_train = X.loc[train_mask]
+    X_test = X.loc[evaluation_mask]
+    y_train = y.loc[train_mask]
+    y_test = y.loc[evaluation_mask]
+
+    print("evaluation strategy: latest-year holdout")
+    training_year_labels = ", ".join(map(str, training_years))
+    print(f"training years: {training_year_labels} ({len(X_train):,} rows)")
+    print(f"evaluation year: {evaluation_year} ({len(X_test):,} rows)")
 
     preprocessor = ColumnTransformer(
         transformers=[
@@ -91,15 +127,15 @@ def train() -> None:
         ]
     )
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42
-    )
-
     pipeline.fit(X_train, y_train)
     pred = pipeline.predict(X_test)
 
     mae = mean_absolute_error(y_test, pred)
     r2 = r2_score(y_test, pred)
+
+    # Refit on every available year after evaluation so the saved model uses
+    # the latest observations as well.
+    pipeline.fit(X, y)
 
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     joblib.dump(
@@ -107,6 +143,13 @@ def train() -> None:
             "pipeline": pipeline,
             "numeric_features": NUMERIC_FEATURES,
             "categorical_features": CATEGORICAL_FEATURES,
+            "evaluation": {
+                "strategy": "latest_year_holdout",
+                "training_years": training_years,
+                "evaluation_year": evaluation_year,
+                "training_rows": len(X_train),
+                "evaluation_rows": len(X_test),
+            },
         },
         MODEL_PATH,
     )

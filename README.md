@@ -52,6 +52,10 @@ python src/predict.py
 uvicorn src.api:app --reload
 ```
 
+모델 평가는 데이터의 가장 최신 연도를 검증용으로 분리하고, 이전 연도만으로
+학습한 결과를 `MAE`와 `R2`로 출력합니다. 평가가 끝나면 실제 저장 모델은 최신
+연도를 포함한 전체 데이터로 다시 학습합니다.
+
 API 서버 실행 후 브라우저에서 아래 주소를 열면 됩니다.
 
 ```text
@@ -62,6 +66,7 @@ http://127.0.0.1:8000/docs
 
 `data/processed/historical_training_data.csv`는 공공데이터포털 부산교통공사 시간대별 승하차인원을 축제별 주변 역 기준으로 변환한 학습 데이터입니다.
 원천 CSV는 `data/raw/transit_ridership/`에 보관되고, 변환 과정은 `src/build_historical_training_data.py`에서 다시 실행할 수 있습니다.
+`data/raw/visitor_counts/festival_attendance.csv`에는 공식 결산자료에서 확인한 연도별 실제 관객 수와 출처가 저장됩니다. 값이 있는 축제·연도는 고정 예상 방문객 대신 실제 관객 수를 학습 특성으로 사용하며, 공개 자료가 없는 연도는 임의로 채우지 않습니다.
 `.env`에 `PUBLIC_DATA_SERVICE_KEY` 또는 `WEATHER_SERVICE_KEY`를 넣으면 공공데이터포털 기상청 ASOS 시간자료도 함께 받아서 `temperature`, `rain_mm`, `is_rain`에 실제 과거 날씨를 반영합니다.
 
 ## TourAPI 날짜 형식
