@@ -62,6 +62,32 @@ python src/collect_tourapi.py --mode nearby
 
 ## 7. 모델 학습
 
+### 광안리 현장 센서 검증자료 만들기
+
+광안리 일원의 일별 유동인구 센서 자료를 내려받고 부산불꽃축제의 평시 대비
+증가율을 계산하려면 다음 명령을 실행합니다.
+
+```powershell
+python src/build_gwangalli_footfall.py
+```
+
+최초 실행 시 공공데이터포털의 월별 과거 자료를
+`data/raw/footfall/gwangalli/`에 CSV로 보관합니다. 이후 실행은 저장된 원본을
+재사용하며, 최신 원본을 다시 받으려면 `--refresh`를 붙입니다.
+
+생성 파일은 다음과 같습니다.
+
+- `data/processed/gwangalli_daily_footfall.csv`: 날짜별 센서 유동인구
+- `data/processed/gwangalli_event_uplift.csv`: 같은 연·월·요일 비축제일 중앙값,
+  축제 순증 유동인구, 증가율 및 혼잡 배수
+
+센서 구간 사이에 중복 집계가 가능하므로 이 값은 절대 관객 수가 아닙니다.
+일 단위 현장 증가율 검증에만 사용하며, 기존 시간대별 지하철 학습자료와 직접
+합산하지 않습니다. 측정 장비 오류와 미집계 값은 원본처럼 결측치로 유지합니다.
+
+해운대관광안내소 센서 자료는 2022년부터 원천 수집이 중단됐으므로 현재 학습
+자료에는 넣지 않고 과거 시간대 패턴을 확인하는 보조자료로만 취급합니다.
+
 ```powershell
 python src/train_model.py
 ```
