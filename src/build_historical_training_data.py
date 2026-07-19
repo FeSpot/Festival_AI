@@ -45,6 +45,7 @@ RAW_TRANSIT_DIR = RAW_DIR / "transit_ridership"
 RAW_WEATHER_DIR = RAW_DIR / "weather_asos"
 RAW_MOBILITY_DIR = RAW_DIR / "mobility"
 RAW_VISITOR_COUNT_PATH = RAW_DIR / "visitor_counts" / "festival_attendance.csv"
+GWANGALLI_UPLIFT_PATH = PROCESSED_DIR / "gwangalli_event_uplift.csv"
 OUTPUT_PATH = PROCESSED_DIR / "historical_training_data.csv"
 METADATA_PATH = PROCESSED_DIR / "historical_training_metadata.csv"
 WEATHER_OUTPUT_PATH = PROCESSED_DIR / "historical_weather_data.csv"
@@ -100,6 +101,11 @@ TRAINING_COLUMNS = [
     "source_bus_count",
     "source_road_count",
     "source_footfall_count",
+    "source_footfall_event_count",
+    "source_footfall_baseline",
+    "source_footfall_increase_pct",
+    "source_footfall_congestion_multiple",
+    "footfall_value_scope",
     "mobility_sources_used",
     "mobility_source_count",
     "congestion_score",
@@ -189,6 +195,18 @@ FESTIVALS = {
             StationProxy("동백", "동백역 주변", 1000),
         ),
     ),
+    "busan_fireworks_festival": FestivalConfig(
+        festival_id="busan_fireworks_festival",
+        festival_name="부산불꽃축제",
+        expected_total_visitors=1000000,
+        main_event_hour=19,
+        temperature=14.0,
+        rain_mm=0.0,
+        stations=(
+            StationProxy("금련산", "금련산역 주변", 500),
+            StationProxy("광안", "광안역 주변", 850),
+        ),
+    ),
 }
 
 # Date basis:
@@ -214,6 +232,12 @@ FESTIVAL_PERIODS = {
         2023: ("2023-10-04", "2023-10-13", "full_event_period"),
         2024: ("2024-10-02", "2024-10-11", "full_event_period"),
         2025: ("2025-09-17", "2025-09-26", "full_event_period"),
+    },
+    "busan_fireworks_festival": {
+        2022: ("2022-12-17", "2022-12-17", "official_event_date"),
+        2023: ("2023-11-04", "2023-11-04", "official_event_date"),
+        2024: ("2024-11-09", "2024-11-09", "official_event_date"),
+        2025: ("2025-11-15", "2025-11-15", "official_event_date"),
     },
 }
 
@@ -695,6 +719,143 @@ def apply_mobility_sources(
     return result
 
 
+def load_gwangalli_daily_uplift() -> pd.DataFrame:
+    """Load observed daily festival uplift without treating it as attendance."""
+    required = {
+        "festival_id",
+        "event_date",
+        "event_footfall",
+        "baseline_median",
+        "net_increase",
+        "increase_pct",
+        "congestion_multiple",
+        "value_scope",
+        "sensor_source_page",
+    }
+    if not GWANGALLI_UPLIFT_PATH.exists():
+        print(f"optional Gwangalli uplift source not found: {GWANGALLI_UPLIFT_PATH}")
+        return pd.DataFrame(columns=sorted(required))
+
+    result = read_public_csv(GWANGALLI_UPLIFT_PATH).copy()
+    missing = sorted(required.difference(result.columns))
+    if missing:
+        raise ValueError(f"{GWANGALLI_UPLIFT_PATH} is missing columns: {missing}")
+
+    result["festival_id"] = result["festival_id"].astype(str).str.strip()
+    result["event_date"] = pd.to_datetime(
+        result["event_date"], errors="coerce"
+    ).dt.strftime("%Y-%m-%d")
+    numeric_columns = [
+        "event_footfall",
+        "baseline_median",
+        "net_increase",
+        "increase_pct",
+        "congestion_multiple",
+    ]
+    for column in numeric_columns:
+        result[column] = pd.to_numeric(result[column], errors="coerce")
+
+    invalid = (
+        ~result["festival_id"].isin(FESTIVALS)
+        | result["event_date"].isna()
+        | result[numeric_columns].isna().any(axis=1)
+        | (result["event_footfall"] < 0)
+        | (result["baseline_median"] <= 0)
+        | (result["net_increase"] < 0)
+    )
+    if invalid.any():
+        bad_rows = (result.index[invalid] + 2).tolist()[:10]
+        raise ValueError(f"{GWANGALLI_UPLIFT_PATH} has invalid rows: {bad_rows}")
+    if result.duplicated(["festival_id", "event_date"]).any():
+        raise ValueError(
+            f"{GWANGALLI_UPLIFT_PATH} has duplicate festival_id/event_date rows"
+        )
+
+    print(
+        f"loaded Gwangalli daily uplift: {GWANGALLI_UPLIFT_PATH} "
+        f"({len(result):,} rows)"
+    )
+    return result
+
+
+def apply_gwangalli_daily_uplift(
+    training_df: pd.DataFrame,
+    uplift: pd.DataFrame,
+) -> pd.DataFrame:
+    """Use daily net footfall as a target-calibration channel for festival rows.
+
+    The daily value is repeated across that day's hours. Metro ridership still
+    supplies the hourly shape, while the sensor uplift supplies observed daily
+    event severity. Nearby-station rows remain metro-only.
+    """
+    result = training_df.copy()
+    audit_columns = [
+        "source_footfall_event_count",
+        "source_footfall_baseline",
+        "source_footfall_increase_pct",
+        "source_footfall_congestion_multiple",
+        "footfall_value_scope",
+    ]
+    if uplift.empty:
+        for column in audit_columns:
+            result[column] = pd.NA if column != "footfall_value_scope" else ""
+        return result
+
+    source = uplift.rename(
+        columns={
+            "event_date": "date",
+            "event_footfall": "_daily_event_footfall",
+            "baseline_median": "_daily_footfall_baseline",
+            "net_increase": "_daily_footfall_net_increase",
+            "increase_pct": "_daily_footfall_increase_pct",
+            "congestion_multiple": "_daily_footfall_multiple",
+            "value_scope": "_daily_footfall_scope",
+        }
+    )[
+        [
+            "festival_id",
+            "date",
+            "_daily_event_footfall",
+            "_daily_footfall_baseline",
+            "_daily_footfall_net_increase",
+            "_daily_footfall_increase_pct",
+            "_daily_footfall_multiple",
+            "_daily_footfall_scope",
+        ]
+    ]
+    result = result.merge(
+        source,
+        on=["festival_id", "date"],
+        how="left",
+        validate="many_to_one",
+    )
+    festival_rows = (
+        (result["target_type"] == "festival")
+        & result["_daily_footfall_net_increase"].notna()
+    )
+    result.loc[festival_rows, "source_footfall_count"] = result.loc[
+        festival_rows, "_daily_footfall_net_increase"
+    ]
+    result["source_footfall_event_count"] = result[
+        "_daily_event_footfall"
+    ].where(festival_rows)
+    result["source_footfall_baseline"] = result[
+        "_daily_footfall_baseline"
+    ].where(festival_rows)
+    result["source_footfall_increase_pct"] = result[
+        "_daily_footfall_increase_pct"
+    ].where(festival_rows)
+    result["source_footfall_congestion_multiple"] = result[
+        "_daily_footfall_multiple"
+    ].where(festival_rows)
+    result["footfall_value_scope"] = result["_daily_footfall_scope"].where(
+        festival_rows, ""
+    )
+    return result.drop(
+        columns=[column for column in result.columns if column.startswith("_daily_")]
+    )
+
+
 def normalize_ridership(df: pd.DataFrame, path: Path) -> pd.DataFrame:
     required = {"역명", "년월일", "구분", *HOUR_COLUMN_BY_HOUR.values()}
     missing = sorted(required.difference(df.columns))
@@ -950,12 +1111,20 @@ def main() -> None:
     metadata_df = add_visitor_count_metadata(metadata_df, visitor_counts)
     mobility_sources = load_optional_mobility_sources()
     training_df = apply_mobility_sources(training_df, mobility_sources)
+    gwangalli_uplift = load_gwangalli_daily_uplift()
+    training_df = apply_gwangalli_daily_uplift(training_df, gwangalli_uplift)
     training_df = scale_scores(training_df)
     training_df = apply_weather(training_df, weather_df)
 
     metadata_df["weather_source_page"] = WEATHER_SOURCE_PAGE_URL if not weather_df.empty else ""
     metadata_df["weather_station_id"] = BUSAN_ASOS_STATION_ID if not weather_df.empty else ""
     metadata_df["weather_rows"] = len(weather_df)
+    metadata_df["daily_footfall_source"] = ""
+    fireworks_metadata = metadata_df["festival_id"] == "busan_fireworks_festival"
+    if not gwangalli_uplift.empty:
+        metadata_df.loc[
+            fireworks_metadata, "daily_footfall_source"
+        ] = GWANGALLI_UPLIFT_PATH.name
 
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     training_df[TRAINING_COLUMNS].to_csv(OUTPUT_PATH, index=False, encoding="utf-8-sig")
