@@ -18,17 +18,20 @@ app = FastAPI(title="Festival Congestion AI", version="0.1.0")
 
 
 class NearbyPlace(BaseModel):
-    place_name: str = Field(example="다대포해수욕장역 주변")
-    category: str = Field(example="교통")
-    distance_m: float = Field(ge=0, example=300)
+    place_name: str = Field(json_schema_extra={"example": "다대포해수욕장역 주변"})
+    category: str = Field(json_schema_extra={"example": "교통"})
+    distance_m: float = Field(ge=0, json_schema_extra={"example": 300})
 
 
 class HourlyWeather(BaseModel):
-    date: str | None = Field(default=None, example="2025-08-01")
-    timestamp: str | None = Field(default=None, example="2025-08-01T19:00:00")
-    hour: int | None = Field(default=None, ge=0, le=23, example=19)
-    temperature: float = Field(example=28.5)
-    rain_mm: float = Field(default=0, ge=0, example=0)
+    date: str | None = Field(default=None, json_schema_extra={"example": "2025-08-01"})
+    timestamp: str | None = Field(
+        default=None,
+        json_schema_extra={"example": "2025-08-01T19:00:00"},
+    )
+    hour: int | None = Field(default=None, ge=0, le=23, json_schema_extra={"example": 19})
+    temperature: float = Field(json_schema_extra={"example": 28.5})
+    rain_mm: float = Field(default=0, ge=0, json_schema_extra={"example": 0})
 
     @field_validator("date")
     @classmethod
@@ -54,21 +57,25 @@ class HourlyWeather(BaseModel):
 
 
 class PredictionRequest(BaseModel):
-    festival_id: str = Field(example="busan_sea_festival")
-    festival_name: str = Field(example="부산바다축제")
-    eventstartdate: str | None = Field(default=None, example="20250801")
-    eventenddate: str | None = Field(default=None, example="20250803")
-    start_date: str | None = Field(default=None, example="2025-08-01")
-    end_date: str | None = Field(default=None, example="2025-08-03")
-    days: int | None = Field(default=None, ge=1, example=3)
-    start_hour: int = Field(default=8, ge=0, le=23, example=8)
-    end_hour: int = Field(default=24, ge=1, le=24, example=24)
-    map_x: float = Field(example=128.9666)
-    map_y: float = Field(example=35.0475)
-    expected_total_visitors: int = Field(default=50000, ge=1, example=80000)
-    main_event_hour: int = Field(default=19, ge=0, le=23, example=19)
-    temperature: float = Field(default=28, example=29)
-    rain_mm: float = Field(default=0, ge=0, example=0)
+    festival_id: str = Field(json_schema_extra={"example": "busan_sea_festival"})
+    festival_name: str = Field(json_schema_extra={"example": "부산바다축제"})
+    eventstartdate: str | None = Field(default=None, json_schema_extra={"example": "20250801"})
+    eventenddate: str | None = Field(default=None, json_schema_extra={"example": "20250803"})
+    start_date: str | None = Field(default=None, json_schema_extra={"example": "2025-08-01"})
+    end_date: str | None = Field(default=None, json_schema_extra={"example": "2025-08-03"})
+    days: int | None = Field(default=None, ge=1, json_schema_extra={"example": 3})
+    start_hour: int = Field(default=8, ge=0, le=23, json_schema_extra={"example": 8})
+    end_hour: int = Field(default=24, ge=1, le=24, json_schema_extra={"example": 24})
+    map_x: float = Field(json_schema_extra={"example": 128.9666})
+    map_y: float = Field(json_schema_extra={"example": 35.0475})
+    expected_total_visitors: int = Field(
+        default=50000,
+        ge=1,
+        json_schema_extra={"example": 80000},
+    )
+    main_event_hour: int = Field(default=19, ge=0, le=23, json_schema_extra={"example": 19})
+    temperature: float = Field(default=28, json_schema_extra={"example": 29})
+    rain_mm: float = Field(default=0, ge=0, json_schema_extra={"example": 0})
     weather_by_hour: list[HourlyWeather] = Field(default_factory=list)
     nearby_places: list[NearbyPlace]
 
