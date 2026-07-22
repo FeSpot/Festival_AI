@@ -1,0 +1,248 @@
+# 데이터 학습 및 모델 사용 가이드
+
+이 문서는 Festival Congestion AI가 **어떤 데이터로 혼잡도를 만들고**, **어떻게 모델을 학습·평가하며**, **학습된 모델을 어떻게 사용하는지** 설명합니다.
+
+## 1. 한눈에 보는 전체 흐름
+
+```text
+부산 도시철도 시간대별 승하차 데이터 ─┐
+버스·도로 교통 데이터(선택)            ├─> 시간대별 0~100 혼잡 점수 생성
+기상청 ASOS 날씨 + 축제 일정/관람객 수 ─> 학습 특성 결합 │
+                                                        v
+                                   Random Forest 회귀 모델 학습
+                                                        │
+                           2025년 홀드아웃 평가 후 2022~2025년 전체 재학습
+                                                        │
+                                      models/congestion_model.joblib
+                                                        │
+                                 Python 함수 또는 FastAPI로 예측
+```
+
+현재 저장소의 학습 데이터는 부산의 3개 축제, 2022~2025년 자료로 구성됩니다.
+
+- 부산바다축제
+- 부산국제록페스티벌
+- 부산국제영화제
+- 총 3,968행: 2022년 960행, 2023년 960행, 2024년 1,024행, 2025년 1,024행
+- 축제장 행 992개와 주변 지점 행 2,976개
+- 매일 08:00~24:00를 한 시간 단위로 구성
+
+## 2. 사용한 데이터
+
+| 구분 | 역할 | 위치 또는 출처 |
+|---|---|---|
+| 도시철도 승하차 | 축제장과 인근 역의 시간대별 혼잡 패턴 | `data/raw/transit_ridership/`, 공공데이터포털 부산교통공사 자료 |
+| 버스 승하차 | 축제장 단위 보조 이동량 | `data/raw/mobility/bus.csv` |
+| 도로 교통량 | 축제장 단위 보조 이동량 | `data/raw/mobility/road.csv` |
+| 시간대별 날씨 | 기온, 강수량, 강수 여부 | `data/raw/weather_asos/`, 기상청 ASOS 부산 지점(159) |
+| 공식 관람객 수 | 공개된 연도의 예상 총방문객 특성 보정 | `data/raw/visitor_counts/festival_attendance.csv` |
+| 축제 일정·인근 지점 | 축제 기간, 주요 시간, 역과의 거리 | `src/build_historical_training_data.py`의 설정 |
+
+버스와 도로 자료는 실제 공개 관측값이지만, 원 관측일의 시간대 패턴을 알려진 축제일에 옮긴 **대리 지표(proxy)**입니다. 자세한 매핑 근거는 `data/raw/mobility/source_metadata.csv`에 있습니다.
+
+공개된 실제 관람객 수가 없는 연도를 임의의 값으로 채우지는 않습니다. 현재 공식 관람객 수가 반영된 것은 부산국제영화제 2022~2025년입니다. 그 외에는 코드에 정의된 예상 방문객 값을 입력 특성으로 사용합니다.
+
+## 3. 학습용 정답값을 만드는 방법
+
+모델의 정답 열은 `congestion_score`입니다. 실제 관람객 수를 직접 정답으로 사용하지 않고, 이용 가능한 이동량을 다음 절차로 0~100 점수로 변환합니다.
+
+1. 축제와 대상 유형(`festival` 또는 `nearby`)별로 각 이동량의 최댓값을 구합니다.
+2. 각 시간의 이동량을 해당 최댓값으로 나눠 0~1로 정규화합니다.
+3. 아래 가중 평균을 계산합니다.
+
+| 이동량 | 기본 가중치 |
+|---|---:|
+| 도시철도 | 40% |
+| 버스 | 25% |
+| 도로 | 15% |
+| 유동인구 | 20% |
+
+4. 특정 행에 없는 데이터 채널은 0으로 간주하지 않고 제외하며, 남은 가중치의 합이 1이 되도록 자동 재조정합니다.
+5. 최종 점수는 `20 + 정규화값 × 80`으로 계산하고 0~100 범위로 제한합니다. 사용 가능한 이동량이 전혀 없으면 0점입니다.
+
+따라서 이 모델의 출력은 **프로젝트 내부 기준의 상대 혼잡 지수**입니다. “예상 방문객 35,000명”처럼 절대 인원으로 해석하면 안 됩니다.
+
+혼잡 단계는 예측 점수를 다음처럼 표시합니다.
+
+| 점수 | 단계 |
+|---:|---|
+| 0~30 | 여유 |
+| 30 초과~60 | 보통 |
+| 60 초과~80 | 혼잡 |
+| 80 초과~100 | 매우 혼잡 |
+
+## 4. 모델에 들어가는 특성
+
+숫자형 특성은 표준화(`StandardScaler`)하고, 범주형 특성은 원-핫 인코딩(`OneHotEncoder`)합니다. 학습 때 보지 못한 범주는 오류 없이 무시하도록 설정되어 있습니다.
+
+### 숫자형 17개
+
+- 일정/시간: `festival_day`, `hour`, `day_of_week`, `is_weekend`
+- 시간 구간: `is_lunch_time`, `is_dinner_time`, `is_night_time`, `is_opening_time`, `is_closing_time`, `is_main_event_time`
+- 날씨: `temperature`, `rain_mm`, `is_rain`
+- 규모/주변 정보: `expected_total_visitors`, `nearby_place_count`, `nearby_avg_distance_m`, `distance_m`
+
+### 범주형 3개
+
+- `festival_name`: 축제명
+- `target_type`: 축제장(`festival`) 또는 주변 장소(`nearby`)
+- `place_category`: 축제장, 교통, 음식점, 카페 등의 장소 유형
+
+## 5. 학습과 평가 방법
+
+알고리즘은 `RandomForestRegressor`입니다.
+
+| 설정 | 값 |
+|---|---:|
+| 트리 수 | 250 |
+| 최대 깊이 | 12 |
+| 리프의 최소 샘플 수 | 2 |
+| 난수 시드 | 42 |
+
+무작위로 행을 섞어 나누지 않고 시간 순서를 고려한 **최신 연도 홀드아웃** 방식을 사용합니다.
+
+- 학습: 2022~2024년, 2,944행
+- 평가: 2025년, 1,024행
+- 평가지표: MAE(평균 절대 오차), R²(결정계수)
+- 평가가 끝난 뒤 실제 저장 모델은 최신 자료도 활용하도록 2022~2025년 전체 3,968행으로 다시 학습
+
+현재 저장 데이터로 재학습한 평가 결과는 **MAE 2.87, R² 0.944**입니다. MAE는 이 프로젝트에서 만든 0~100 상대 혼잡 점수를 기준으로 해석해야 합니다.
+
+MAE와 R²는 학습 명령을 실행할 때 터미널에 출력됩니다. 저장 파일에는 평가 전략과 연도·행 수가 포함되지만, 현재 구현은 MAE와 R² 값 자체를 저장하지 않습니다.
+
+## 6. 처음부터 다시 학습하기
+
+프로젝트 루트에서 PowerShell을 사용합니다.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+외부 데이터를 새로 내려받아 전처리하려면 `.env`에 공공데이터포털 서비스 키를 입력한 뒤 실행합니다. 이미 저장된 원본 캐시만 사용할 때는 키 없이도 실행할 수 있습니다.
+
+```powershell
+# 원천 자료를 결합해 학습 CSV 생성
+python src/build_historical_training_data.py
+
+# 모델 학습, 최신 연도 평가, 전체 데이터 재학습 및 저장
+python src/train_model.py
+```
+
+생성되는 주요 파일은 다음과 같습니다.
+
+- `data/processed/historical_training_data.csv`: 최종 학습 데이터
+- `data/processed/historical_training_metadata.csv`: 축제·연도별 원천 파일과 매칭 결과
+- `data/processed/historical_weather_data.csv`: 정규화한 날씨 데이터
+- `models/congestion_model.joblib`: 전처리기와 모델을 묶은 최종 파일
+
+학습 데이터가 이미 준비되어 있다면 `python src/train_model.py`만 실행하면 됩니다.
+
+## 7. 학습된 모델 사용하기
+
+### 방법 A: 가장 간단한 예측 확인
+
+```powershell
+python src/predict.py
+```
+
+`data/raw/festival_master.csv`의 첫 축제와 해당 축제의 `data/raw/nearby_places/{festival_id}_nearby_1km.csv`를 읽어 예측 JSON 일부를 출력합니다.
+
+### 방법 B: FastAPI로 사용
+
+서버를 실행합니다.
+
+```powershell
+uvicorn src.api:app --reload
+```
+
+브라우저에서 `http://127.0.0.1:8000/docs`를 열면 요청을 직접 시험할 수 있습니다. PowerShell에서는 다음처럼 호출합니다.
+
+```powershell
+$body = Get-Content -Raw -Encoding utf8 docs/example_request.json
+Invoke-RestMethod `
+  -Uri http://127.0.0.1:8000/predict `
+  -Method Post `
+  -ContentType 'application/json; charset=utf-8' `
+  -Body $body
+```
+
+요청 본문 예시는 `docs/example_request.json`에 있습니다. 날짜는 TourAPI 형식인 `YYYYMMDD` 또는 `YYYY-MM-DD`를 사용할 수 있습니다.
+
+필수 입력은 다음과 같습니다.
+
+- 축제 식별 정보: `festival_id`, `festival_name`
+- 기간: `eventstartdate`와 `eventenddate`, 또는 `start_date`와 `end_date`, 또는 시작일과 `days`
+- 위치: `map_x`(경도), `map_y`(위도)
+- 주변 장소 목록: 장소명, 유형, 축제장과의 거리(m)
+
+`expected_total_visitors`, `main_event_hour`, `temperature`, `rain_mm`도 가급적 실제 값을 넣어야 합니다. 생략하면 코드의 기본값이 사용되어 예측 신뢰도가 떨어질 수 있습니다.
+
+### 방법 C: Python 코드에서 사용
+
+```python
+import pandas as pd
+
+from src.predict import predict_festival_and_nearby
+
+festival = {
+    "festival_id": "busan_sea_festival",
+    "festival_name": "부산바다축제",
+    "eventstartdate": "20260801",
+    "eventenddate": "20260803",
+    "start_hour": 8,
+    "end_hour": 24,
+    "map_x": 129.1604,
+    "map_y": 35.1587,
+    "expected_total_visitors": 80000,
+    "main_event_hour": 19,
+    "temperature": 29,
+    "rain_mm": 0,
+}
+
+nearby_places = pd.DataFrame([
+    {"place_name": "해운대역 주변", "category": "교통", "distance_m": 420},
+    {"place_name": "축제장 입구 상권", "category": "음식점", "distance_m": 180},
+])
+
+result = predict_festival_and_nearby(festival, nearby_places)
+print(result)
+```
+
+반환값에는 날짜·시간별 축제장 점수와 최대 20개의 주변 장소 점수가 포함됩니다. 모델의 원시 예측값은 최종 단계에서 0~100으로 제한하고 소수점 첫째 자리로 반올림합니다.
+
+## 8. 모델 파일에 저장된 내용 확인
+
+`congestion_model.joblib`은 단순 모델뿐 아니라 전처리 파이프라인과 특성 목록, 평가 분할 정보도 함께 저장합니다.
+
+```python
+import joblib
+
+bundle = joblib.load("models/congestion_model.joblib")
+
+print(bundle.keys())
+# pipeline, numeric_features, categorical_features, evaluation
+
+print(bundle["evaluation"])
+```
+
+주의: `joblib` 파일은 Python 객체를 복원하므로 출처를 신뢰할 수 있는 모델 파일만 불러와야 합니다.
+
+## 9. 해석 시 주의사항
+
+- 정답값이 실측 혼잡도 또는 실제 입장객 수가 아니라 여러 이동량으로 만든 상대 지수입니다.
+- 학습 범위가 부산 3개 축제와 2022~2025년에 한정되어, 새로운 지역·축제 유형에 대한 일반화 성능은 보장되지 않습니다.
+- 주변 장소 학습행은 현재 대부분 인근 도시철도역입니다. 카페나 음식점 같은 새로운 유형은 입력할 수 있지만 학습 근거가 적습니다.
+- 일부 버스·도로 자료는 축제 당일 관측이 아니라 다른 관측일의 시간대 패턴을 옮긴 값입니다.
+- 날씨와 예상 방문객 수를 생략하면 기본값을 사용합니다. 운영 환경에서는 예보/실측 날씨와 신뢰 가능한 방문객 추정치를 연결하는 것이 좋습니다.
+- 최신 연도 홀드아웃은 시간 누수를 줄이지만, 같은 축제들이 학습과 평가 양쪽에 포함됩니다. 완전히 새로운 축제에 대한 성능을 보려면 축제 단위 분리 평가를 추가해야 합니다.
+
+코드 기준 상세 위치는 다음과 같습니다.
+
+- 데이터 생성과 점수 계산: `src/build_historical_training_data.py`
+- 특성 생성: `src/features.py`
+- 학습과 평가: `src/train_model.py`
+- 모델 로딩과 예측: `src/predict.py`
+- HTTP API: `src/api.py`
