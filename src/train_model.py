@@ -10,7 +10,10 @@ from sklearn.metrics import mean_absolute_error, r2_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-from config import MODEL_DIR, MODEL_PATH, PROCESSED_DIR
+try:
+    from .config import MODEL_DIR, MODEL_PATH, PROCESSED_DIR
+except ImportError:
+    from config import MODEL_DIR, MODEL_PATH, PROCESSED_DIR
 
 
 TARGET = "congestion_score"

@@ -74,7 +74,7 @@ python src/build_historical_training_data.py
 이어서 모델을 학습합니다.
 
 ```powershell
-python src/train_model.py
+python -m src.train_model
 ```
 
 성공하면 `models/congestion_model.joblib` 파일이 생성됩니다.

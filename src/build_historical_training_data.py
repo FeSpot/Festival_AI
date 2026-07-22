@@ -27,7 +27,10 @@ from urllib.parse import unquote
 import pandas as pd
 import requests
 
-from config import PROCESSED_DIR, PUBLIC_DATA_SERVICE_KEY, RAW_DIR
+try:
+    from .config import PROCESSED_DIR, PUBLIC_DATA_SERVICE_KEY, RAW_DIR
+except ImportError:
+    from config import PROCESSED_DIR, PUBLIC_DATA_SERVICE_KEY, RAW_DIR
 
 
 SOURCE_PAGE_URL = "https://www.data.go.kr/data/3057229/fileData.do"
@@ -905,11 +908,14 @@ def base_row(
 def scale_scores(df: pd.DataFrame) -> pd.DataFrame:
     result = df.copy()
     normalized_columns: dict[str, str] = {}
+    group_columns = ["festival_id", "target_type"]
+    if "source_year" in result.columns:
+        group_columns.append("source_year")
     for source_name in MOBILITY_WEIGHTS:
         count_col = f"source_{source_name}_count"
         normalized_col = f"_{source_name}_normalized"
         result[count_col] = pd.to_numeric(result[count_col], errors="coerce")
-        group_max = result.groupby(["festival_id", "target_type"])[count_col].transform("max")
+        group_max = result.groupby(group_columns)[count_col].transform("max")
         result[normalized_col] = (result[count_col] / group_max.where(group_max > 0)).clip(0, 1)
         normalized_columns[source_name] = normalized_col
 

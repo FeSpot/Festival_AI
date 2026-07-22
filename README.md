@@ -65,7 +65,7 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 copy .env.example .env
-python src/train_model.py
+python -m src.train_model
 python src/predict.py
 uvicorn src.api:app --reload
 ```

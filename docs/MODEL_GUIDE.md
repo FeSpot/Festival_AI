@@ -38,7 +38,7 @@
 | 공식 관람객 수 | 공개된 연도의 예상 총방문객 특성 보정 | `data/raw/visitor_counts/festival_attendance.csv` |
 | 축제 일정·인근 지점 | 축제 기간, 주요 시간, 역과의 거리 | `src/build_historical_training_data.py`의 설정 |
 
-버스와 도로 자료는 실제 공개 관측값이지만, 원 관측일의 시간대 패턴을 알려진 축제일에 옮긴 **대리 지표(proxy)**입니다. 자세한 매핑 근거는 `data/raw/mobility/source_metadata.csv`에 있습니다.
+버스와 도로 자료는 실제 공개 관측값이지만, 원 관측일의 시간대 패턴을 알려진 축제일에 옮긴 **대리 지표(proxy)**입니다. `data/raw/mobility/source_metadata.csv`에는 `source_observation_date`, `is_transferred_proxy`, `is_festival_day_observation`, `applies_to_mobility_profiles`가 들어 있어 축제 당일 실측인지, 다른 날짜 패턴을 옮긴 값인지 확인할 수 있습니다.
 
 부산바다축제는 연도별 공식 장소가 달라서 기간별 주변 역을 다르게 적용합니다. 2022년은 다대포·해운대·광안리, 2023년은 해운대·다대포, 2024~2025년은 다대포 기준입니다. 현재 버스·도로 보조 지표는 검증된 해운대권 매핑이 있는 2022~2023년 바다축제에만 적용하고, 다대포 단독 연도는 도시철도와 날씨 중심으로 학습합니다.
 
@@ -108,7 +108,7 @@
 - 평가지표: MAE(평균 절대 오차), R²(결정계수)
 - 평가가 끝난 뒤 실제 저장 모델은 최신 자료도 활용하도록 2022~2025년 전체 4,880행으로 다시 학습
 
-현재 저장 데이터로 재학습한 평가 결과는 **MAE 3.13, R² 0.920**입니다. MAE는 이 프로젝트에서 만든 0~100 상대 혼잡 점수를 기준으로 해석해야 합니다.
+현재 저장 데이터로 재학습한 평가 결과는 **MAE 3.61, R² 0.882**입니다. MAE는 이 프로젝트에서 만든 0~100 상대 혼잡 점수를 기준으로 해석해야 합니다.
 
 MAE와 R²는 학습 명령을 실행할 때 터미널에 출력됩니다. 저장 파일에는 평가 전략과 연도·행 수가 포함되지만, 현재 구현은 MAE와 R² 값 자체를 저장하지 않습니다.
 
@@ -130,7 +130,7 @@ Copy-Item .env.example .env
 python src/build_historical_training_data.py
 
 # 모델 학습, 최신 연도 평가, 전체 데이터 재학습 및 저장
-python src/train_model.py
+python -m src.train_model
 ```
 
 생성되는 주요 파일은 다음과 같습니다.
@@ -140,7 +140,7 @@ python src/train_model.py
 - `data/processed/historical_weather_data.csv`: 정규화한 날씨 데이터
 - `models/congestion_model.joblib`: 전처리기와 모델을 묶은 최종 파일
 
-학습 데이터가 이미 준비되어 있다면 `python src/train_model.py`만 실행하면 됩니다.
+학습 데이터가 이미 준비되어 있다면 `python -m src.train_model`만 실행하면 됩니다.
 
 ## 7. 학습된 모델 사용하기
 
@@ -180,7 +180,14 @@ Invoke-RestMethod `
 - 위치: `map_x`(경도), `map_y`(위도)
 - 주변 장소 목록: 장소명, 유형, 축제장과의 거리(m)
 
-`expected_total_visitors`, `main_event_hour`, `temperature`, `rain_mm`도 가급적 실제 값을 넣어야 합니다. 생략하면 코드의 기본값이 사용되어 예측 신뢰도가 떨어질 수 있습니다.
+`expected_total_visitors`, `main_event_hour`, `temperature`, `rain_mm`도 가급적 실제 값을 넣어야 합니다. 생략하면 코드의 기본값이 사용되어 예측 신뢰도가 떨어질 수 있습니다. 날짜·시간별 예보가 있으면 `weather_by_hour`에 넣을 수 있고, 해당 시간 슬롯의 `temperature`, `rain_mm`, `is_rain`이 예보값으로 대체됩니다.
+
+```json
+"weather_by_hour": [
+  {"date": "2025-08-01", "hour": 19, "temperature": 27.5, "rain_mm": 0},
+  {"timestamp": "2025-08-01T20:00:00", "temperature": 26.8, "rain_mm": 1.2}
+]
+```
 
 ### 방법 C: Python 코드에서 사용
 
@@ -202,6 +209,9 @@ festival = {
     "main_event_hour": 19,
     "temperature": 29,
     "rain_mm": 0,
+    "weather_by_hour": [
+        {"date": "2025-08-01", "hour": 19, "temperature": 27.5, "rain_mm": 0}
+    ],
 }
 
 nearby_places = pd.DataFrame([
@@ -238,7 +248,7 @@ print(bundle["evaluation"])
 - 학습 범위가 부산 3개 축제와 2022~2025년에 한정되어, 새로운 지역·축제 유형에 대한 일반화 성능은 보장되지 않습니다.
 - 주변 장소 학습행은 현재 대부분 인근 도시철도역입니다. 카페나 음식점 같은 새로운 유형은 입력할 수 있지만 학습 근거가 적습니다.
 - 일부 버스·도로 자료는 축제 당일 관측이 아니라 다른 관측일의 시간대 패턴을 옮긴 값입니다.
-- 날씨와 예상 방문객 수를 생략하면 기본값을 사용합니다. 운영 환경에서는 예보/실측 날씨와 신뢰 가능한 방문객 추정치를 연결하는 것이 좋습니다.
+- 날짜·시간별 날씨를 넣지 않으면 하나의 `temperature`, `rain_mm` 기본값이 전체 기간에 반복됩니다. 운영 환경에서는 `weather_by_hour`에 예보/실측 날씨를 연결하는 것이 좋습니다.
 - 최신 연도 홀드아웃은 시간 누수를 줄이지만, 같은 축제들이 학습과 평가 양쪽에 포함됩니다. 완전히 새로운 축제에 대한 성능을 보려면 축제 단위 분리 평가를 추가해야 합니다.
 
 코드 기준 상세 위치는 다음과 같습니다.

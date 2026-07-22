@@ -14,7 +14,20 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-from build_historical_training_data import FESTIVAL_PERIODS, RAW_MOBILITY_DIR, daterange, parse_iso_date
+try:
+    from .build_historical_training_data import (
+        FESTIVAL_PERIODS,
+        RAW_MOBILITY_DIR,
+        daterange,
+        parse_iso_date,
+    )
+except ImportError:
+    from build_historical_training_data import (
+        FESTIVAL_PERIODS,
+        RAW_MOBILITY_DIR,
+        daterange,
+        parse_iso_date,
+    )
 
 
 BUS_SOURCE_URL = (
@@ -240,8 +253,11 @@ def source_metadata() -> pd.DataFrame:
                 "provider": "Busan Metropolitan City",
                 "source_page": BUS_SOURCE_PAGE,
                 "source_file": BUS_SOURCE_PATH.name,
+                "source_observation_date": "2023-07-31",
                 "observation_basis": "2023-07-31 published route-stop half-hour profile",
                 "mapping_method": "nearby stops aggregated and hourly profile transferred to festival dates",
+                "applies_to_mobility_profiles": "haeundae|samnak|centum",
+                "is_transferred_proxy": True,
                 "is_festival_day_observation": False,
             },
             {
@@ -249,8 +265,11 @@ def source_metadata() -> pd.DataFrame:
                 "provider": "Busan Metropolitan City",
                 "source_page": ROAD_SOURCE_PAGE,
                 "source_file": ROAD_SOURCE_PATH.name,
+                "source_observation_date": "2024 traffic survey profiles",
                 "observation_basis": "2024 designated field traffic survey dates",
                 "mapping_method": "nearby survey point directions aggregated and hourly profile transferred to festival dates",
+                "applies_to_mobility_profiles": "haeundae|samnak|centum",
+                "is_transferred_proxy": True,
                 "is_festival_day_observation": False,
             },
             {
@@ -258,8 +277,11 @@ def source_metadata() -> pd.DataFrame:
                 "provider": "Busan Haeundae-gu / Culture Big Data Platform",
                 "source_page": "https://www.data.go.kr/data/1219435/linkedData.do",
                 "source_file": "",
+                "source_observation_date": "",
                 "observation_basis": "full CSV requires authenticated platform download; public sample is insufficient",
                 "mapping_method": "not used",
+                "applies_to_mobility_profiles": "",
+                "is_transferred_proxy": False,
                 "is_festival_day_observation": False,
             },
         ]

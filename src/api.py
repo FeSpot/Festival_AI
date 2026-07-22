@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import pandas as pd
 from fastapi import FastAPI
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 try:
-    from .features import normalize_festival_period
+    from .features import parse_festival_date, parse_timestamp, normalize_festival_period
     from .predict import predict_festival_and_nearby
 except ImportError:
-    from features import normalize_festival_period
+    from features import parse_festival_date, parse_timestamp, normalize_festival_period
     from predict import predict_festival_and_nearby
 
 
@@ -20,7 +20,37 @@ app = FastAPI(title="Festival Congestion AI", version="0.1.0")
 class NearbyPlace(BaseModel):
     place_name: str = Field(example="다대포해수욕장역 주변")
     category: str = Field(example="교통")
-    distance_m: float = Field(example=300)
+    distance_m: float = Field(ge=0, example=300)
+
+
+class HourlyWeather(BaseModel):
+    date: str | None = Field(default=None, example="2025-08-01")
+    timestamp: str | None = Field(default=None, example="2025-08-01T19:00:00")
+    hour: int | None = Field(default=None, ge=0, le=23, example=19)
+    temperature: float = Field(example=28.5)
+    rain_mm: float = Field(default=0, ge=0, example=0)
+
+    @field_validator("date")
+    @classmethod
+    def validate_date(cls, value: str | None) -> str | None:
+        if value is not None:
+            parse_festival_date(value, "weather_by_hour.date")
+        return value
+
+    @field_validator("timestamp")
+    @classmethod
+    def validate_timestamp(cls, value: str | None) -> str | None:
+        if value is not None:
+            parse_timestamp(value)
+        return value
+
+    @model_validator(mode="after")
+    def require_datetime_key(self) -> "HourlyWeather":
+        if self.timestamp:
+            return self
+        if self.date and self.hour is not None:
+            return self
+        raise ValueError("weather_by_hour 항목은 timestamp 또는 date+hour가 필요합니다.")
 
 
 class PredictionRequest(BaseModel):
@@ -30,15 +60,16 @@ class PredictionRequest(BaseModel):
     eventenddate: str | None = Field(default=None, example="20250803")
     start_date: str | None = Field(default=None, example="2025-08-01")
     end_date: str | None = Field(default=None, example="2025-08-03")
-    days: int | None = Field(default=None, example=3)
-    start_hour: int = Field(default=8, example=8)
-    end_hour: int = Field(default=24, example=24)
+    days: int | None = Field(default=None, ge=1, example=3)
+    start_hour: int = Field(default=8, ge=0, le=23, example=8)
+    end_hour: int = Field(default=24, ge=1, le=24, example=24)
     map_x: float = Field(example=128.9666)
     map_y: float = Field(example=35.0475)
-    expected_total_visitors: int = Field(default=50000, example=80000)
-    main_event_hour: int = Field(default=19, example=19)
+    expected_total_visitors: int = Field(default=50000, ge=1, example=80000)
+    main_event_hour: int = Field(default=19, ge=0, le=23, example=19)
     temperature: float = Field(default=28, example=29)
-    rain_mm: float = Field(default=0, example=0)
+    rain_mm: float = Field(default=0, ge=0, example=0)
+    weather_by_hour: list[HourlyWeather] = Field(default_factory=list)
     nearby_places: list[NearbyPlace]
 
     @model_validator(mode="after")
@@ -47,6 +78,9 @@ class PredictionRequest(BaseModel):
             raise ValueError("start_date 또는 eventstartdate 중 하나는 필요합니다.")
         if not self.eventenddate and not self.end_date and not self.days:
             raise ValueError("eventenddate, end_date, days 중 하나는 필요합니다.")
+        if self.start_hour >= self.end_hour:
+            raise ValueError("end_hour는 start_hour보다 커야 합니다.")
+        normalize_festival_period(self.model_dump(exclude={"nearby_places"}, exclude_none=True))
         return self
 
 

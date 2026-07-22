@@ -28,7 +28,7 @@ except ImportError:
 def load_model() -> dict:
     if not MODEL_PATH.exists():
         raise FileNotFoundError(
-            "학습된 모델이 없습니다. 먼저 `python src/train_model.py`를 실행하세요."
+            "학습된 모델이 없습니다. 먼저 `python -m src.train_model`을 실행하세요."
         )
     return joblib.load(MODEL_PATH)
 
@@ -122,10 +122,26 @@ def load_nearby_places_for_festival(festival_id: str) -> pd.DataFrame:
 
 
 def demo() -> None:
-    festivals = pd.read_csv(RAW_DIR / "festival_master.csv")
-    festival = festivals.iloc[0].to_dict()
-
-    nearby_places = load_nearby_places_for_festival(str(festival.get("festival_id", "")))
+    festival = {
+        "festival_id": "busan_sea_festival",
+        "festival_name": "부산바다축제",
+        "eventstartdate": "20250801",
+        "eventenddate": "20250803",
+        "start_hour": 8,
+        "end_hour": 24,
+        "map_x": 128.9666,
+        "map_y": 35.0475,
+        "expected_total_visitors": 80000,
+        "main_event_hour": 19,
+        "temperature": 29,
+        "rain_mm": 0,
+    }
+    nearby_places = pd.DataFrame(
+        [
+            {"place_name": "다대포해수욕장역 주변", "category": "교통", "distance_m": 300},
+            {"place_name": "축제장 입구 상권", "category": "음식점", "distance_m": 180},
+        ]
+    )
     result = predict_festival_and_nearby(festival, nearby_places)
 
     print(json.dumps(result, ensure_ascii=False, indent=2)[:5000])

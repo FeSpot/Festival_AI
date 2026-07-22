@@ -11,6 +11,14 @@
   "main_event_hour": 19,
   "temperature": 29,
   "rain_mm": 0,
+  "weather_by_hour": [
+    {
+      "date": "2025-08-01",
+      "hour": 19,
+      "temperature": 27.5,
+      "rain_mm": 0
+    }
+  ],
   "nearby_places": [
     {
       "place_name": "다대포해수욕장역 주변",

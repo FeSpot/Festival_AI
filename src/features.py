@@ -204,6 +204,46 @@ def add_time_features(df: pd.DataFrame) -> pd.DataFrame:
     return result
 
 
+def apply_weather_by_hour(rows: pd.DataFrame, festival: dict) -> pd.DataFrame:
+    """Apply per-date/hour weather overrides when a forecast list is provided."""
+    result = rows.copy()
+    result["temperature"] = float(festival.get("temperature", 28))
+    result["rain_mm"] = float(festival.get("rain_mm", 0))
+
+    weather_items = festival.get("weather_by_hour") or festival.get("hourly_weather") or []
+    if weather_items:
+        weather = pd.DataFrame(weather_items)
+        if not weather.empty:
+            if "timestamp" in weather.columns and (
+                "date" not in weather.columns or "hour" not in weather.columns
+            ):
+                parsed = weather["timestamp"].apply(parse_timestamp)
+                weather["date"] = parsed.dt.strftime(ISO_DATE_FORMAT)
+                weather["hour"] = parsed.dt.hour
+            else:
+                weather["date"] = weather["date"].apply(
+                    lambda value: parse_festival_date(value, "weather_by_hour.date").strftime(
+                        ISO_DATE_FORMAT
+                    )
+                )
+            weather["hour"] = pd.to_numeric(weather["hour"], errors="raise").astype(int)
+            weather["temperature"] = pd.to_numeric(weather["temperature"], errors="raise")
+            weather["rain_mm"] = pd.to_numeric(weather["rain_mm"], errors="raise")
+            weather = weather[["date", "hour", "temperature", "rain_mm"]].rename(
+                columns={
+                    "temperature": "_weather_temperature",
+                    "rain_mm": "_weather_rain_mm",
+                }
+            )
+            result = result.merge(weather, on=["date", "hour"], how="left")
+            result["temperature"] = result["_weather_temperature"].fillna(result["temperature"])
+            result["rain_mm"] = result["_weather_rain_mm"].fillna(result["rain_mm"])
+            result = result.drop(columns=["_weather_temperature", "_weather_rain_mm"])
+
+    result["is_rain"] = (pd.to_numeric(result["rain_mm"], errors="coerce").fillna(0) > 0).astype(int)
+    return result
+
+
 def build_festival_prediction_rows(
     festival: dict,
     nearby_places: pd.DataFrame | None = None,
@@ -225,10 +265,7 @@ def build_festival_prediction_rows(
     rows["main_event_hour"] = int(festival.get("main_event_hour", 19))
     rows["is_main_event_time"] = (rows["hour"] == rows["main_event_hour"]).astype(int)
 
-    # 실제 프로젝트에서는 날씨 API 결과로 대체
-    rows["temperature"] = float(festival.get("temperature", 28))
-    rows["rain_mm"] = float(festival.get("rain_mm", 0))
-    rows["is_rain"] = (rows["rain_mm"] > 0).astype(int)
+    rows = apply_weather_by_hour(rows, festival)
 
     if nearby_places is not None and len(nearby_places) > 0:
         rows["nearby_place_count"] = len(nearby_places)
@@ -267,9 +304,7 @@ def build_nearby_place_prediction_rows(
         temp["expected_total_visitors"] = int(festival.get("expected_total_visitors", 50000))
         temp["main_event_hour"] = int(festival.get("main_event_hour", 19))
         temp["is_main_event_time"] = (temp["hour"] == temp["main_event_hour"]).astype(int)
-        temp["temperature"] = float(festival.get("temperature", 28))
-        temp["rain_mm"] = float(festival.get("rain_mm", 0))
-        temp["is_rain"] = (temp["rain_mm"] > 0).astype(int)
+        temp = apply_weather_by_hour(temp, festival)
         temp["nearby_place_count"] = len(nearby_places)
         temp["nearby_avg_distance_m"] = pd.to_numeric(
             nearby_places.get("distance_m", pd.Series([500])), errors="coerce"

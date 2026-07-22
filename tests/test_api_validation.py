@@ -1,0 +1,60 @@
+import pytest
+from pydantic import ValidationError
+
+from src.api import PredictionRequest
+
+
+BASE_REQUEST = {
+    "festival_id": "busan_sea_festival",
+    "festival_name": "부산바다축제",
+    "eventstartdate": "20250801",
+    "eventenddate": "20250803",
+    "start_hour": 8,
+    "end_hour": 24,
+    "map_x": 128.9666,
+    "map_y": 35.0475,
+    "expected_total_visitors": 80000,
+    "main_event_hour": 19,
+    "temperature": 29,
+    "rain_mm": 0,
+    "nearby_places": [
+        {"place_name": "다대포해수욕장역 주변", "category": "교통", "distance_m": 300}
+    ],
+}
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("eventstartdate", "2025-99-99"),
+        ("rain_mm", -1),
+        ("start_hour", 24),
+    ],
+)
+def test_prediction_request_rejects_invalid_values(field, value):
+    payload = dict(BASE_REQUEST)
+    payload[field] = value
+
+    with pytest.raises(ValidationError):
+        PredictionRequest(**payload)
+
+
+def test_prediction_request_rejects_reversed_hours():
+    payload = dict(BASE_REQUEST)
+    payload["start_hour"] = 20
+    payload["end_hour"] = 19
+
+    with pytest.raises(ValidationError):
+        PredictionRequest(**payload)
+
+
+def test_prediction_request_accepts_hourly_weather():
+    payload = dict(BASE_REQUEST)
+    payload["weather_by_hour"] = [
+        {"date": "2025-08-01", "hour": 19, "temperature": 27.5, "rain_mm": 0}
+    ]
+
+    request = PredictionRequest(**payload)
+
+    assert request.weather_by_hour[0].hour == 19
+
