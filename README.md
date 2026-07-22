@@ -93,8 +93,8 @@ http://127.0.0.1:8000/docs
 
 ```json
 {
-  "eventstartdate": "20260801",
-  "eventenddate": "20260803"
+  "eventstartdate": "20250801",
+  "eventenddate": "20250803"
 }
 ```
 

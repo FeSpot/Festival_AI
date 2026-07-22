@@ -149,6 +149,41 @@ class FestivalConfig:
     stations: tuple[StationProxy, ...]
 
 
+@dataclass(frozen=True)
+class FestivalPeriod:
+    start_date: str
+    end_date: str
+    date_basis: str
+    venue: str
+    event_source_page: str
+    stations: tuple[StationProxy, ...] | None = None
+    mobility_profile: str | None = None
+
+
+HAEUNDAE_STATIONS = (
+    StationProxy("해운대", "해운대역 주변", 420),
+    StationProxy("중동", "중동역 주변", 650),
+    StationProxy("동백", "동백역 주변", 780),
+)
+DADAEPO_STATIONS = (
+    StationProxy("다대포해수욕장", "다대포해수욕장역 주변", 300),
+)
+GWANGALLI_STATIONS = (
+    StationProxy("금련산", "금련산역 주변", 500),
+    StationProxy("광안", "광안역 주변", 850),
+)
+SAMNAK_STATIONS = (
+    StationProxy("사상", "사상역 주변", 600),
+    StationProxy("덕포", "덕포역 주변", 900),
+    StationProxy("모라", "모라역 주변", 1100),
+)
+CENTUM_STATIONS = (
+    StationProxy("센텀시티", "센텀시티역 주변", 250),
+    StationProxy("벡스코", "벡스코역 주변", 600),
+    StationProxy("동백", "동백역 주변", 1000),
+)
+
+
 FESTIVALS = {
     "busan_sea_festival": FestivalConfig(
         festival_id="busan_sea_festival",
@@ -157,11 +192,7 @@ FESTIVALS = {
         main_event_hour=19,
         temperature=29.0,
         rain_mm=0.0,
-        stations=(
-            StationProxy("해운대", "해운대역 주변", 420),
-            StationProxy("중동", "중동역 주변", 650),
-            StationProxy("동백", "동백역 주변", 780),
-        ),
+        stations=HAEUNDAE_STATIONS,
     ),
     "busan_rock_festival": FestivalConfig(
         festival_id="busan_rock_festival",
@@ -170,11 +201,7 @@ FESTIVALS = {
         main_event_hour=20,
         temperature=22.0,
         rain_mm=0.0,
-        stations=(
-            StationProxy("사상", "사상역 주변", 600),
-            StationProxy("덕포", "덕포역 주변", 900),
-            StationProxy("모라", "모라역 주변", 1100),
-        ),
+        stations=SAMNAK_STATIONS,
     ),
     "busan_film_festival": FestivalConfig(
         festival_id="busan_film_festival",
@@ -183,37 +210,120 @@ FESTIVALS = {
         main_event_hour=18,
         temperature=21.0,
         rain_mm=0.0,
-        stations=(
-            StationProxy("센텀시티", "센텀시티역 주변", 250),
-            StationProxy("벡스코", "벡스코역 주변", 600),
-            StationProxy("동백", "동백역 주변", 1000),
-        ),
+        stations=CENTUM_STATIONS,
     ),
 }
 
 # Date basis:
 # - Historical periods can be any length; they are not limited to three days.
-# - BIFF dates use the full known festival period.
-# - Rock/Sea dates are explicit, editable project assumptions where a complete
-#   4-year date table was not present in the public ridership CSV itself.
+# - Dates and venues are recorded from official festival pages/reports.
+# - When an event used multiple beaches, stations aggregate the listed venues
+#   for the full event period because program-by-venue hourly schedules are not
+#   available in the ridership source.
 FESTIVAL_PERIODS = {
     "busan_sea_festival": {
-        2022: ("2022-08-01", "2022-08-03", "project_2026_date_shift"),
-        2023: ("2023-08-01", "2023-08-03", "project_2026_date_shift"),
-        2024: ("2024-08-01", "2024-08-03", "project_2026_date_shift"),
-        2025: ("2025-08-01", "2025-08-03", "project_2026_date_shift"),
+        2022: FestivalPeriod(
+            start_date="2022-07-30",
+            end_date="2022-08-07",
+            date_basis="official_event_period",
+            venue="다대포해수욕장|해운대해수욕장|광안리해수욕장",
+            event_source_page="https://www.busan.go.kr/nbtnewsBU/1535768",
+            stations=HAEUNDAE_STATIONS + DADAEPO_STATIONS + GWANGALLI_STATIONS,
+            mobility_profile="haeundae",
+        ),
+        2023: FestivalPeriod(
+            start_date="2023-08-01",
+            end_date="2023-08-06",
+            date_basis="official_event_period",
+            venue="해운대해수욕장|다대포해수욕장",
+            event_source_page="https://www.busan.go.kr/eng/bsevents/1570395",
+            stations=HAEUNDAE_STATIONS + DADAEPO_STATIONS,
+            mobility_profile="haeundae",
+        ),
+        2024: FestivalPeriod(
+            start_date="2024-07-26",
+            end_date="2024-07-28",
+            date_basis="official_event_period",
+            venue="다대포해수욕장",
+            event_source_page="https://www.busan.go.kr/jumin04/1639776",
+            stations=DADAEPO_STATIONS,
+        ),
+        2025: FestivalPeriod(
+            start_date="2025-08-01",
+            end_date="2025-08-03",
+            date_basis="official_event_period",
+            venue="다대포해수욕장",
+            event_source_page="https://www.busan.go.kr/mayor/news/1690831",
+            stations=DADAEPO_STATIONS,
+        ),
     },
     "busan_rock_festival": {
-        2022: ("2022-10-01", "2022-10-02", "known_2day_event"),
-        2023: ("2023-10-07", "2023-10-08", "manual_event_period"),
-        2024: ("2024-10-04", "2024-10-06", "manual_event_period"),
-        2025: ("2025-09-26", "2025-09-28", "manual_event_period"),
+        2022: FestivalPeriod(
+            start_date="2022-10-01",
+            end_date="2022-10-02",
+            date_basis="official_event_period",
+            venue="삼락생태공원",
+            event_source_page="https://www.busan.go.kr/nbtnewsBU/1541241",
+            mobility_profile="samnak",
+        ),
+        2023: FestivalPeriod(
+            start_date="2023-10-07",
+            end_date="2023-10-08",
+            date_basis="official_event_period",
+            venue="삼락생태공원",
+            event_source_page="https://www.busan.go.kr/nbtnewsBU/1576258",
+            mobility_profile="samnak",
+        ),
+        2024: FestivalPeriod(
+            start_date="2024-10-04",
+            end_date="2024-10-06",
+            date_basis="official_event_period",
+            venue="삼락생태공원",
+            event_source_page="https://www.busan.go.kr/nbtnewsBU/1628694",
+            mobility_profile="samnak",
+        ),
+        2025: FestivalPeriod(
+            start_date="2025-09-26",
+            end_date="2025-09-28",
+            date_basis="official_event_period",
+            venue="삼락생태공원",
+            event_source_page="https://www.busan.go.kr/nbtnewsBU/1680226",
+            mobility_profile="samnak",
+        ),
     },
     "busan_film_festival": {
-        2022: ("2022-10-05", "2022-10-14", "full_event_period"),
-        2023: ("2023-10-04", "2023-10-13", "full_event_period"),
-        2024: ("2024-10-02", "2024-10-11", "full_event_period"),
-        2025: ("2025-09-17", "2025-09-26", "full_event_period"),
+        2022: FestivalPeriod(
+            start_date="2022-10-05",
+            end_date="2022-10-14",
+            date_basis="official_event_period",
+            venue="영화의전당|센텀시티권 상영관",
+            event_source_page="https://www.biff.kr/kor/img/cont/2022_report_kor.pdf",
+            mobility_profile="centum",
+        ),
+        2023: FestivalPeriod(
+            start_date="2023-10-04",
+            end_date="2023-10-13",
+            date_basis="official_event_period",
+            venue="영화의전당|센텀시티권 상영관",
+            event_source_page="https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=summary&pyear=2023",
+            mobility_profile="centum",
+        ),
+        2024: FestivalPeriod(
+            start_date="2024-10-02",
+            end_date="2024-10-11",
+            date_basis="official_event_period",
+            venue="영화의전당|센텀시티권 상영관",
+            event_source_page="https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=summary&pyear=2024",
+            mobility_profile="centum",
+        ),
+        2025: FestivalPeriod(
+            start_date="2025-09-17",
+            end_date="2025-09-26",
+            date_basis="official_event_period",
+            venue="영화의전당|센텀시티권 상영관",
+            event_source_page="https://www.biff.kr/kor/img/cont/2025_report_kor.pdf",
+            mobility_profile="centum",
+        ),
     },
 }
 
@@ -348,9 +458,9 @@ def request_weather_items(start: date, end: date) -> list[dict]:
 
 def unique_weather_periods() -> list[tuple[date, date]]:
     periods = {
-        (parse_iso_date(start_text), parse_iso_date(end_text))
+        (parse_iso_date(period.start_date), parse_iso_date(period.end_date))
         for periods_by_year in FESTIVAL_PERIODS.values()
-        for start_text, end_text, _ in periods_by_year.values()
+        for period in periods_by_year.values()
     }
     return sorted(periods)
 
@@ -713,9 +823,9 @@ def normalize_ridership(df: pd.DataFrame, path: Path) -> pd.DataFrame:
     return result
 
 
-def build_station_alias_map(config: FestivalConfig) -> dict[str, str]:
+def build_station_alias_map(stations: tuple[StationProxy, ...]) -> dict[str, str]:
     alias_map: dict[str, str] = {}
-    for station in config.stations:
+    for station in stations:
         for name in station.match_names:
             alias_map[name] = station.station_name
     return alias_map
@@ -723,11 +833,11 @@ def build_station_alias_map(config: FestivalConfig) -> dict[str, str]:
 
 def station_rows_for_period(
     ridership: pd.DataFrame,
-    config: FestivalConfig,
+    stations: tuple[StationProxy, ...],
     start: date,
     end: date,
 ) -> pd.DataFrame:
-    alias_map = build_station_alias_map(config)
+    alias_map = build_station_alias_map(stations)
     selected = ridership[
         ridership["년월일"].between(start, end)
         & ridership["역명"].isin(alias_map.keys())
@@ -831,18 +941,18 @@ def build_training_rows(ridership_by_year: dict[int, pd.DataFrame]) -> tuple[pd.
     metadata_rows: list[dict[str, object]] = []
 
     for festival_id, config in FESTIVALS.items():
-        nearby_count = len(config.stations)
-        nearby_avg_distance = sum(s.distance_m for s in config.stations) / nearby_count
-
-        for year, (start_text, end_text, date_basis) in FESTIVAL_PERIODS[festival_id].items():
-            start = parse_iso_date(start_text)
-            end = parse_iso_date(end_text)
+        for year, period in FESTIVAL_PERIODS[festival_id].items():
+            stations = period.stations or config.stations
+            nearby_count = len(stations)
+            nearby_avg_distance = sum(s.distance_m for s in stations) / nearby_count
+            start = parse_iso_date(period.start_date)
+            end = parse_iso_date(period.end_date)
             ridership = ridership_by_year[year]
-            station_rows = station_rows_for_period(ridership, config, start, end)
+            station_rows = station_rows_for_period(ridership, stations, start, end)
             present_stations = sorted(station_rows["canonical_station"].dropna().unique())
             missing_stations = [
                 station.station_name
-                for station in config.stations
+                for station in stations
                 if station.station_name not in present_stations
             ]
 
@@ -855,14 +965,14 @@ def build_training_rows(ridership_by_year: dict[int, pd.DataFrame]) -> tuple[pd.
             for festival_day, current_date in enumerate(daterange(start, end), start=1):
                 for hour in HOURS:
                     station_counts = {
-                        station.station_name: count_for_station_date_hour(
-                            station_rows,
-                            station.station_name,
-                            current_date,
-                            hour,
-                        )
-                        for station in config.stations
-                    }
+                            station.station_name: count_for_station_date_hour(
+                                station_rows,
+                                station.station_name,
+                                current_date,
+                                hour,
+                            )
+                            for station in stations
+                        }
 
                     festival_row = base_row(
                         config,
@@ -881,13 +991,13 @@ def build_training_rows(ridership_by_year: dict[int, pd.DataFrame]) -> tuple[pd.
                             "source_ridership_count": sum(station_counts.values()),
                             "source_year": year,
                             "source_stations": "|".join(
-                                station.station_name for station in config.stations
+                                station.station_name for station in stations
                             ),
                         }
                     )
                     rows.append(festival_row)
 
-                    for station in config.stations:
+                    for station in stations:
                         nearby_row = base_row(
                             config,
                             current_date,
@@ -918,9 +1028,12 @@ def build_training_rows(ridership_by_year: dict[int, pd.DataFrame]) -> tuple[pd.
                     "year": year,
                     "start_date": start.isoformat(),
                     "end_date": end.isoformat(),
-                    "date_basis": date_basis,
-                    "stations": "|".join(station.station_name for station in config.stations),
+                    "date_basis": period.date_basis,
+                    "venue": period.venue,
+                    "event_source_page": period.event_source_page,
+                    "stations": "|".join(station.station_name for station in stations),
                     "missing_stations": "|".join(missing_stations),
+                    "mobility_profile": period.mobility_profile or "",
                     "source_page": SOURCE_PAGE_URL,
                     "source_file": PUBLIC_TRANSIT_FILES[year]["filename"],
                     "matched_raw_rows": len(station_rows),

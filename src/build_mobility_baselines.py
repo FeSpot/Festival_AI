@@ -44,21 +44,21 @@ class BusFestivalMapping:
 
 
 BUS_MAPPINGS = {
-    "busan_sea_festival": BusFestivalMapping(
+    "haeundae": BusFestivalMapping(
         stops=("해운대해수욕장", "해운대해수욕장입구", "동백섬입구"),
     ),
-    "busan_rock_festival": BusFestivalMapping(
+    "samnak": BusFestivalMapping(
         stops=("삼락생태공원", "삼락동", "삼락동주민센터", "서부시외버스터미널.사상역"),
     ),
-    "busan_film_festival": BusFestivalMapping(
+    "centum": BusFestivalMapping(
         stops=("영화의전당", "센텀시티역.벡스코", "신세계센텀시티", "벡스코.시립미술관", "벡스코"),
     ),
 }
 
-ROAD_POINT_BY_FESTIVAL = {
-    "busan_sea_festival": 91,   # Dongbaek intersection
-    "busan_rock_festival": 34,  # Riverside road near Gamjeon intersection
-    "busan_film_festival": 22,  # Centum City intersection
+ROAD_POINT_BY_PROFILE = {
+    "haeundae": 91,  # Dongbaek intersection
+    "samnak": 34,   # Riverside road near Gamjeon intersection
+    "centum": 22,   # Centum City intersection
 }
 
 TIME_CELL_PATTERN = re.compile(r"^(\d{2})~\d{2}시$")
@@ -86,10 +86,18 @@ def bus_hour(column: str) -> int | None:
     return hour + 12 if period == "오후" else hour
 
 
-def festival_dates(festival_id: str) -> list[str]:
+def festival_dates_for_profile(festival_id: str, mobility_profile: str) -> list[str]:
     dates: list[str] = []
-    for start_text, end_text, _ in FESTIVAL_PERIODS[festival_id].values():
-        dates.extend(day.isoformat() for day in daterange(parse_iso_date(start_text), parse_iso_date(end_text)))
+    for period in FESTIVAL_PERIODS[festival_id].values():
+        if period.mobility_profile != mobility_profile:
+            continue
+        dates.extend(
+            day.isoformat()
+            for day in daterange(
+                parse_iso_date(period.start_date),
+                parse_iso_date(period.end_date),
+            )
+        )
     return dates
 
 
@@ -98,31 +106,38 @@ def build_bus_baseline() -> tuple[pd.DataFrame, pd.DataFrame]:
     selected_parts: list[pd.DataFrame] = []
     output_rows: list[dict[str, object]] = []
 
-    for festival_id, mapping in BUS_MAPPINGS.items():
-        selected = raw[raw["정류장명"].isin(mapping.stops)].copy()
-        if selected.empty:
-            raise ValueError(f"No mapped bus stops found for {festival_id}")
-        selected.insert(0, "festival_id", festival_id)
-        selected_parts.append(selected)
+    for festival_id, periods_by_year in FESTIVAL_PERIODS.items():
+        profile_names = sorted(
+            {period.mobility_profile for period in periods_by_year.values() if period.mobility_profile}
+        )
+        for profile_name in profile_names:
+            mapping = BUS_MAPPINGS[profile_name]
+            selected = raw[raw["정류장명"].isin(mapping.stops)].copy()
+            if selected.empty:
+                raise ValueError(f"No mapped bus stops found for {festival_id} ({profile_name})")
+            selected.insert(0, "festival_id", festival_id)
+            selected.insert(1, "mobility_profile", profile_name)
+            selected_parts.append(selected)
 
-        hourly = {hour: 0.0 for hour in range(24)}
-        for column in raw.columns:
-            hour = bus_hour(str(column))
-            if hour is not None:
-                hourly[hour] += pd.to_numeric(selected[column], errors="coerce").fillna(0).sum()
+            hourly = {hour: 0.0 for hour in range(24)}
+            for column in raw.columns:
+                hour = bus_hour(str(column))
+                if hour is not None:
+                    hourly[hour] += pd.to_numeric(selected[column], errors="coerce").fillna(0).sum()
 
-        for target_date in festival_dates(festival_id):
-            for hour in range(8, 24):
-                output_rows.append(
-                    {
-                        "festival_id": festival_id,
-                        "date": target_date,
-                        "hour": hour,
-                        "count": round(hourly[hour], 1),
-                        "target_type": "festival",
-                        "place_name": "",
-                    }
-                )
+            for target_date in festival_dates_for_profile(festival_id, profile_name):
+                for hour in range(8, 24):
+                    output_rows.append(
+                        {
+                            "festival_id": festival_id,
+                            "date": target_date,
+                            "hour": hour,
+                            "count": round(hourly[hour], 1),
+                            "target_type": "festival",
+                            "place_name": "",
+                            "mobility_profile": profile_name,
+                        }
+                    )
 
     return pd.DataFrame(output_rows), pd.concat(selected_parts, ignore_index=True)
 
@@ -186,26 +201,33 @@ def build_road_baseline() -> tuple[pd.DataFrame, pd.DataFrame]:
     output_rows: list[dict[str, object]] = []
     selected_details: list[pd.DataFrame] = []
 
-    for festival_id, point_number in ROAD_POINT_BY_FESTIVAL.items():
-        for target_date in festival_dates(festival_id):
-            sunday = pd.Timestamp(target_date).dayofweek == 6
-            block = choose_road_block(blocks, point_number, sunday)
-            detail = pd.DataFrame(block["details"])
-            if not detail.empty:
-                detail.insert(0, "festival_id", festival_id)
-                detail.insert(1, "target_date", target_date)
-                selected_details.append(detail)
-            for hour in range(8, 24):
-                output_rows.append(
-                    {
-                        "festival_id": festival_id,
-                        "date": target_date,
-                        "hour": hour,
-                        "count": round(block["hourly"][hour], 1),
-                        "target_type": "festival",
-                        "place_name": "",
-                    }
-                )
+    for festival_id, periods_by_year in FESTIVAL_PERIODS.items():
+        profile_names = sorted(
+            {period.mobility_profile for period in periods_by_year.values() if period.mobility_profile}
+        )
+        for profile_name in profile_names:
+            point_number = ROAD_POINT_BY_PROFILE[profile_name]
+            for target_date in festival_dates_for_profile(festival_id, profile_name):
+                sunday = pd.Timestamp(target_date).dayofweek == 6
+                block = choose_road_block(blocks, point_number, sunday)
+                detail = pd.DataFrame(block["details"])
+                if not detail.empty:
+                    detail.insert(0, "festival_id", festival_id)
+                    detail.insert(1, "target_date", target_date)
+                    detail.insert(2, "mobility_profile", profile_name)
+                    selected_details.append(detail)
+                for hour in range(8, 24):
+                    output_rows.append(
+                        {
+                            "festival_id": festival_id,
+                            "date": target_date,
+                            "hour": hour,
+                            "count": round(block["hourly"][hour], 1),
+                            "target_type": "festival",
+                            "place_name": "",
+                            "mobility_profile": profile_name,
+                        }
+                    )
 
     return pd.DataFrame(output_rows), pd.concat(selected_details, ignore_index=True)
 

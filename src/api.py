@@ -18,23 +18,23 @@ app = FastAPI(title="Festival Congestion AI", version="0.1.0")
 
 
 class NearbyPlace(BaseModel):
-    place_name: str = Field(example="해운대역 주변")
+    place_name: str = Field(example="다대포해수욕장역 주변")
     category: str = Field(example="교통")
-    distance_m: float = Field(example=420)
+    distance_m: float = Field(example=300)
 
 
 class PredictionRequest(BaseModel):
     festival_id: str = Field(example="busan_sea_festival")
     festival_name: str = Field(example="부산바다축제")
-    eventstartdate: str | None = Field(default=None, example="20260801")
-    eventenddate: str | None = Field(default=None, example="20260803")
-    start_date: str | None = Field(default=None, example="2026-08-01")
-    end_date: str | None = Field(default=None, example="2026-08-03")
+    eventstartdate: str | None = Field(default=None, example="20250801")
+    eventenddate: str | None = Field(default=None, example="20250803")
+    start_date: str | None = Field(default=None, example="2025-08-01")
+    end_date: str | None = Field(default=None, example="2025-08-03")
     days: int | None = Field(default=None, example=3)
     start_hour: int = Field(default=8, example=8)
     end_hour: int = Field(default=24, example=24)
-    map_x: float = Field(example=129.1604)
-    map_y: float = Field(example=35.1587)
+    map_x: float = Field(example=128.9666)
+    map_y: float = Field(example=35.0475)
     expected_total_visitors: int = Field(default=50000, example=80000)
     main_event_hour: int = Field(default=19, example=19)
     temperature: float = Field(default=28, example=29)
