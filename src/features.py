@@ -182,8 +182,6 @@ def map_past_events_to_festival(
     df["is_weekend"] = df["day_of_week"].apply(lambda w: int(w >= 5))
 
     # 시간 특징 추가
-    df = df.join(add_time_features(df[[]]))
-    # add_time_features expects columns including 'hour' — ensure they are present
     df = add_time_features(df)
 
     # main event 플래그
@@ -212,33 +210,55 @@ def apply_weather_by_hour(rows: pd.DataFrame, festival: dict) -> pd.DataFrame:
 
     weather_items = festival.get("weather_by_hour") or festival.get("hourly_weather") or []
     if weather_items:
-        weather = pd.DataFrame(weather_items)
-        if not weather.empty:
-            if "timestamp" in weather.columns and (
-                "date" not in weather.columns or "hour" not in weather.columns
-            ):
-                parsed = weather["timestamp"].apply(parse_timestamp)
-                weather["date"] = parsed.dt.strftime(ISO_DATE_FORMAT)
-                weather["hour"] = parsed.dt.hour
+        normalized_weather = []
+        for item in weather_items:
+            weather_item = dict(item)
+            if _has_value(weather_item.get("timestamp")):
+                parsed = parse_timestamp(weather_item["timestamp"])
+                weather_date = parsed.strftime(ISO_DATE_FORMAT)
+                weather_hour = parsed.hour
             else:
-                weather["date"] = weather["date"].apply(
-                    lambda value: parse_festival_date(value, "weather_by_hour.date").strftime(
-                        ISO_DATE_FORMAT
+                weather_date = parse_festival_date(
+                    weather_item.get("date"),
+                    "weather_by_hour.date",
+                ).strftime(ISO_DATE_FORMAT)
+                if not _has_value(weather_item.get("hour")):
+                    raise ValueError(
+                        "weather_by_hour 항목은 timestamp 또는 date+hour가 필요합니다."
                     )
-                )
-            weather["hour"] = pd.to_numeric(weather["hour"], errors="raise").astype(int)
-            weather["temperature"] = pd.to_numeric(weather["temperature"], errors="raise")
-            weather["rain_mm"] = pd.to_numeric(weather["rain_mm"], errors="raise")
-            weather = weather[["date", "hour", "temperature", "rain_mm"]].rename(
-                columns={
-                    "temperature": "_weather_temperature",
-                    "rain_mm": "_weather_rain_mm",
+                weather_hour = int(weather_item["hour"])
+
+            if not 0 <= weather_hour <= 23:
+                raise ValueError("weather_by_hour.hour는 0~23 범위여야 합니다.")
+
+            normalized_weather.append(
+                {
+                    "date": weather_date,
+                    "hour": weather_hour,
+                    "temperature": float(weather_item["temperature"]),
+                    "rain_mm": float(weather_item.get("rain_mm", 0)),
                 }
             )
-            result = result.merge(weather, on=["date", "hour"], how="left")
-            result["temperature"] = result["_weather_temperature"].fillna(result["temperature"])
-            result["rain_mm"] = result["_weather_rain_mm"].fillna(result["rain_mm"])
-            result = result.drop(columns=["_weather_temperature", "_weather_rain_mm"])
+
+        weather = pd.DataFrame(normalized_weather)
+        # Direct Python callers may bypass API validation. Keeping the last
+        # value prevents a many-to-many merge from duplicating prediction rows.
+        weather = weather.drop_duplicates(["date", "hour"], keep="last")
+        weather = weather.rename(
+            columns={
+                "temperature": "_weather_temperature",
+                "rain_mm": "_weather_rain_mm",
+            }
+        )
+        result = result.merge(
+            weather,
+            on=["date", "hour"],
+            how="left",
+            validate="many_to_one",
+        )
+        result["temperature"] = result["_weather_temperature"].fillna(result["temperature"])
+        result["rain_mm"] = result["_weather_rain_mm"].fillna(result["rain_mm"])
+        result = result.drop(columns=["_weather_temperature", "_weather_rain_mm"])
 
     result["is_rain"] = (pd.to_numeric(result["rain_mm"], errors="coerce").fillna(0) > 0).astype(int)
     return result
@@ -300,7 +320,8 @@ def build_nearby_place_prediction_rows(
         temp["festival_name"] = festival["festival_name"]
         temp["place_name"] = place.get("place_name", "주변 장소")
         temp["place_category"] = str(place.get("category", "unknown"))
-        temp["distance_m"] = float(place.get("distance_m", 500) or 500)
+        distance = place.get("distance_m", 500)
+        temp["distance_m"] = float(distance) if _has_value(distance) else 500.0
         temp["expected_total_visitors"] = int(festival.get("expected_total_visitors", 50000))
         temp["main_event_hour"] = int(festival.get("main_event_hour", 19))
         temp["is_main_event_time"] = (temp["hour"] == temp["main_event_hour"]).astype(int)

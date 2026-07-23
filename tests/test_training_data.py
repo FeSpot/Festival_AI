@@ -1,6 +1,8 @@
 import pandas as pd
+import pytest
 
 from src.build_historical_training_data import scale_scores
+from src.train_model import validate_training_data
 
 
 def test_scale_scores_does_not_use_other_years_for_normalization():
@@ -22,3 +24,7 @@ def test_scale_scores_does_not_use_other_years_for_normalization():
     assert first_2022_score == 60.0
     assert max_2022_score == 100.0
 
+
+def test_training_validation_rejects_missing_required_columns():
+    with pytest.raises(ValueError, match="missing required columns"):
+        validate_training_data(pd.DataFrame({"date": ["2025-01-01"]}))

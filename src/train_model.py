@@ -5,7 +5,7 @@ from __future__ import annotations
 import joblib
 import pandas as pd
 from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import RandomForestRegressor
+from sklearn.ensemble import ExtraTreesRegressor
 from sklearn.metrics import mean_absolute_error, r2_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
@@ -47,6 +47,31 @@ CATEGORICAL_FEATURES = [
 ]
 
 
+def build_pipeline() -> Pipeline:
+    preprocessor = ColumnTransformer(
+        transformers=[
+            ("num", StandardScaler(), NUMERIC_FEATURES),
+            ("cat", OneHotEncoder(handle_unknown="ignore"), CATEGORICAL_FEATURES),
+        ]
+    )
+
+    model = ExtraTreesRegressor(
+        n_estimators=250,
+        random_state=42,
+        max_depth=12,
+        min_samples_leaf=2,
+        max_features=0.8,
+        n_jobs=-1,
+    )
+
+    return Pipeline(
+        steps=[
+            ("preprocess", preprocessor),
+            ("model", model),
+        ]
+    )
+
+
 def load_training_data() -> pd.DataFrame:
     if not TRAINING_DATA_PATH.exists():
         raise FileNotFoundError(
@@ -56,6 +81,36 @@ def load_training_data() -> pd.DataFrame:
 
     print(f"training data: {TRAINING_DATA_PATH}")
     return pd.read_csv(TRAINING_DATA_PATH)
+
+
+def validate_training_data(df: pd.DataFrame) -> None:
+    required_columns = {
+        "date",
+        "festival_id",
+        TARGET,
+        *NUMERIC_FEATURES,
+        *CATEGORICAL_FEATURES,
+    }
+    missing_columns = sorted(required_columns.difference(df.columns))
+    if missing_columns:
+        raise ValueError(
+            f"Training data is missing required columns: {missing_columns}"
+        )
+
+    feature_columns = NUMERIC_FEATURES + CATEGORICAL_FEATURES
+    null_counts = df[feature_columns + [TARGET]].isna().sum()
+    columns_with_nulls = {
+        column: int(count)
+        for column, count in null_counts.items()
+        if count > 0
+    }
+    if columns_with_nulls:
+        raise ValueError(
+            f"Training data contains missing values: {columns_with_nulls}"
+        )
+
+    if df.empty:
+        raise ValueError("Training data is empty.")
 
 
 def split_by_latest_year(
@@ -84,14 +139,7 @@ def split_by_latest_year(
 
 def train() -> None:
     df = load_training_data()
-
-    # 누락 컬럼이 있으면 기본값 채우기
-    for col in NUMERIC_FEATURES:
-        if col not in df.columns:
-            df[col] = 0
-    for col in CATEGORICAL_FEATURES:
-        if col not in df.columns:
-            df[col] = "unknown"
+    validate_training_data(df)
 
     X = df[NUMERIC_FEATURES + CATEGORICAL_FEATURES]
     y = df[TARGET]
@@ -109,26 +157,7 @@ def train() -> None:
     print(f"training years: {training_year_labels} ({len(X_train):,} rows)")
     print(f"evaluation year: {evaluation_year} ({len(X_test):,} rows)")
 
-    preprocessor = ColumnTransformer(
-        transformers=[
-            ("num", StandardScaler(), NUMERIC_FEATURES),
-            ("cat", OneHotEncoder(handle_unknown="ignore"), CATEGORICAL_FEATURES),
-        ]
-    )
-
-    model = RandomForestRegressor(
-        n_estimators=250,
-        random_state=42,
-        max_depth=12,
-        min_samples_leaf=2,
-    )
-
-    pipeline = Pipeline(
-        steps=[
-            ("preprocess", preprocessor),
-            ("model", model),
-        ]
-    )
+    pipeline = build_pipeline()
 
     pipeline.fit(X_train, y_train)
     pred = pipeline.predict(X_test)
@@ -152,6 +181,8 @@ def train() -> None:
                 "evaluation_year": evaluation_year,
                 "training_rows": len(X_train),
                 "evaluation_rows": len(X_test),
+                "mae": float(mae),
+                "r2": float(r2),
             },
         },
         MODEL_PATH,

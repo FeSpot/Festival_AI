@@ -88,6 +88,21 @@ class PredictionRequest(BaseModel):
         if self.start_hour >= self.end_hour:
             raise ValueError("end_hour는 start_hour보다 커야 합니다.")
         normalize_festival_period(self.model_dump(exclude={"nearby_places"}, exclude_none=True))
+
+        weather_keys: set[tuple[str, int]] = set()
+        for item in self.weather_by_hour:
+            if item.timestamp:
+                parsed = parse_timestamp(item.timestamp)
+                key = (parsed.strftime("%Y-%m-%d"), parsed.hour)
+            else:
+                parsed = parse_festival_date(item.date, "weather_by_hour.date")
+                key = (parsed.strftime("%Y-%m-%d"), int(item.hour))
+            if key in weather_keys:
+                raise ValueError(
+                    f"weather_by_hour에 중복된 날짜와 시간이 있습니다: "
+                    f"{key[0]} {key[1]:02d}:00"
+                )
+            weather_keys.add(key)
         return self
 
 

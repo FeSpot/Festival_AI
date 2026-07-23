@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 import json
 
 import joblib
@@ -25,6 +26,7 @@ except ImportError:
     )
 
 
+@lru_cache(maxsize=1)
 def load_model() -> dict:
     if not MODEL_PATH.exists():
         raise FileNotFoundError(
@@ -33,21 +35,27 @@ def load_model() -> dict:
     return joblib.load(MODEL_PATH)
 
 
-def predict_dataframe(df: pd.DataFrame) -> pd.DataFrame:
-    model_bundle = load_model()
+def predict_dataframe(
+    df: pd.DataFrame,
+    model_bundle: dict | None = None,
+) -> pd.DataFrame:
+    model_bundle = model_bundle or load_model()
     pipeline = model_bundle["pipeline"]
     numeric_features = model_bundle["numeric_features"]
     categorical_features = model_bundle["categorical_features"]
 
+    prediction_input = df.copy()
     for col in numeric_features:
-        if col not in df.columns:
-            df[col] = 0
+        if col not in prediction_input.columns:
+            prediction_input[col] = 0
     for col in categorical_features:
-        if col not in df.columns:
-            df[col] = "unknown"
+        if col not in prediction_input.columns:
+            prediction_input[col] = "unknown"
 
-    scores = pipeline.predict(df[numeric_features + categorical_features])
-    result = df.copy()
+    scores = pipeline.predict(
+        prediction_input[numeric_features + categorical_features]
+    )
+    result = prediction_input
     result["congestion_score"] = [
         max(0, min(100, round(float(score), 1))) for score in scores
     ]
@@ -67,8 +75,13 @@ def predict_festival_and_nearby(festival: dict, nearby_places: pd.DataFrame) -> 
     if len(nearby_rows) > 0:
         nearby_rows["target_type"] = "nearby"
 
-    festival_pred = predict_dataframe(festival_rows)
-    nearby_pred = predict_dataframe(nearby_rows) if len(nearby_rows) > 0 else pd.DataFrame()
+    model_bundle = load_model()
+    festival_pred = predict_dataframe(festival_rows, model_bundle)
+    nearby_pred = (
+        predict_dataframe(nearby_rows, model_bundle)
+        if len(nearby_rows) > 0
+        else pd.DataFrame()
+    )
 
     predictions = []
     for _, row in festival_pred.iterrows():
