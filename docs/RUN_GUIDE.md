@@ -38,6 +38,14 @@ copy .env.example .env
 공공데이터포털 서비스키를 넣습니다. 각각 TourAPI와 기상청 단기예보 조회에
 사용됩니다.
 
+음식점·카페·편의점·주차장도 조회하려면 네이버 개발자센터의 검색 API에서
+발급한 서로 다른 Client ID와 Client Secret을 다음처럼 입력합니다.
+
+```env
+NAVER_API_KEY_ID=발급받은_Client_ID
+NAVER_API_KEY=발급받은_Client_Secret
+```
+
 ## 6. 한국관광공사 TourAPI에서 축제 일정 가져오기
 
 TourAPI의 축제 날짜는 `eventstartdate`, `eventenddate`이며 `YYYYMMDD` 형식입니다.
@@ -126,6 +134,11 @@ Invoke-RestMethod `
 응답의 `data_metadata`에는 축제 정보, 주변 장소, 날씨, 예상 방문객 수의
 출처와 캐시·추정 여부가 표시됩니다. TourAPI는 예상 방문객 수를 제공하지
 않으므로 현재 예상 방문객 수는 항상 `is_estimated: true`로 표시됩니다.
+
+네이버 키가 설정돼 있으면 축제 개최지를 기준으로 음식점·카페·편의점·
+주차장을 검색한 뒤 WGS84 좌표로 거리를 계산해 1km 이내 결과만 TourAPI
+장소와 합칩니다. 네이버 검색 결과는 영구 저장하지 않고 현재 요청의 혼잡도
+예측에만 사용합니다.
 
 API는 다음 범위만 허용합니다.
 

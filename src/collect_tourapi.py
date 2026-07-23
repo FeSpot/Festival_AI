@@ -77,12 +77,10 @@ def request_tourapi(operation: str, params: dict[str, Any]) -> dict[str, Any]:
 
 
 def _extract_items(data: dict[str, Any]) -> list[dict[str, Any]]:
-    items = (
-        data.get("response", {})
-        .get("body", {})
-        .get("items", {})
-        .get("item", [])
-    )
+    items_container = data.get("response", {}).get("body", {}).get("items", {})
+    if not isinstance(items_container, dict):
+        return []
+    items = items_container.get("item", [])
     if isinstance(items, dict):
         return [items]
     if isinstance(items, list):

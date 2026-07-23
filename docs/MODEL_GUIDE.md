@@ -189,9 +189,10 @@ Invoke-RestMethod `
 `/predict/auto`는 다음 순서로 입력을 구성합니다.
 
 1. TourAPI에서 지원 축제의 일정·좌표와 주변 1km 장소를 조회합니다.
-2. 기상청 단기예보가 축제 기간을 포함하면 시간별 기온·강수량을 적용합니다.
-3. 조회가 실패하면 이전 캐시를, 캐시도 없으면 `data/raw`의 기본값을 사용합니다.
-4. 응답의 `data_metadata`에 각 값의 출처와 캐시·추정 여부를 표시합니다.
+2. 네이버 키가 있으면 음식점·카페·편의점·주차장을 검색하고 좌표상 1km 이내 결과를 합칩니다.
+3. 기상청 단기예보가 축제 기간을 포함하면 시간별 기온·강수량을 적용합니다.
+4. 조회가 실패하면 이전 캐시를, 캐시도 없으면 `data/raw`의 기본값을 사용합니다.
+5. 응답의 `data_metadata`에 각 값의 출처와 캐시·추정 여부를 표시합니다.
 
 외부 데이터 캐시는 `data/cache/`에 3시간 동안 유지됩니다. TourAPI에는 예상
 방문객 수 항목이 없으므로 `expected_total_visitors`는 기준 파일의 추정값이며
@@ -292,4 +293,5 @@ print(bundle["evaluation"])
 - 학습과 평가: `src/train_model.py`
 - 모델 로딩과 예측: `src/predict.py`
 - 외부 API 자동 보강과 캐시: `src/live_data.py`
+- 네이버 지역검색과 거리 계산: `src/collect_naver.py`
 - HTTP API: `src/api.py`

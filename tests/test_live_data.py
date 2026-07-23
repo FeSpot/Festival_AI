@@ -76,6 +76,8 @@ def test_live_builder_uses_local_fallback_and_marks_estimates(
     monkeypatch.setattr(live_data, "CACHE_DIR", tmp_path)
     monkeypatch.setattr(live_data, "TOUR_API_KEY", "")
     monkeypatch.setattr(live_data, "PUBLIC_DATA_SERVICE_KEY", "")
+    monkeypatch.setattr(live_data, "NAVER_API_KEY_ID", "")
+    monkeypatch.setattr(live_data, "NAVER_API_KEY", "")
     monkeypatch.setattr(live_data, "load_local_festival", lambda _: dict(FESTIVAL))
     monkeypatch.setattr(
         live_data,
@@ -93,7 +95,14 @@ def test_live_builder_uses_local_fallback_and_marks_estimates(
     assert festival["weather_by_hour"] == []
     assert nearby.iloc[0]["place_name"] == "다대포역"
     assert metadata["festival"]["source"] == "local_master"
-    assert metadata["nearby_places"]["source"] == "local_csv"
+    assert (
+        metadata["nearby_places"]["sources"]["tourapi_or_local"]["source"]
+        == "local_csv"
+    )
+    assert (
+        metadata["nearby_places"]["sources"]["naver"]["source"]
+        == "naver_not_configured"
+    )
     assert metadata["weather"]["source"] == "festival_default"
     assert metadata["weather"]["is_estimated"] is True
     assert metadata["expected_total_visitors"]["is_estimated"] is True
@@ -124,3 +133,20 @@ def test_weather_cache_for_old_event_is_not_reused(monkeypatch, tmp_path):
 
     assert weather == []
     assert metadata["source"] == "festival_default"
+
+
+def test_merge_nearby_places_deduplicates_and_keeps_closest():
+    tourapi = pd.DataFrame(
+        [{"place_name": "센텀 카페", "category": "음식", "distance_m": 300}]
+    )
+    naver = pd.DataFrame(
+        [
+            {"place_name": "센텀카페", "category": "카페", "distance_m": 120},
+            {"place_name": "센텀 편의점", "category": "편의점", "distance_m": 80},
+        ]
+    )
+
+    result = live_data._merge_nearby_places(tourapi, naver)
+
+    assert list(result["place_name"]) == ["센텀 편의점", "센텀카페"]
+    assert list(result["distance_m"]) == [80, 120]
