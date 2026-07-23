@@ -11,6 +11,33 @@ PROCESSED_DIR = DATA_DIR / "processed"
 MODEL_DIR = BASE_DIR / "models"
 MODEL_PATH = MODEL_DIR / "congestion_model.joblib"
 
+SUPPORTED_FESTIVALS = {
+    "busan_sea_festival": "부산바다축제",
+    "busan_rock_festival": "부산국제록페스티벌",
+    "busan_film_festival": "부산국제영화제",
+}
+
+MAX_FESTIVAL_DAYS = 14
+MAX_NEARBY_PLACES = 100
+MAX_WEATHER_ITEMS = MAX_FESTIVAL_DAYS * 24
+MAX_NEARBY_DISTANCE_M = 1000
+
+
+def validate_supported_festival(festival_id: str, festival_name: str) -> None:
+    expected_name = SUPPORTED_FESTIVALS.get(festival_id)
+    if expected_name is None:
+        supported_ids = ", ".join(SUPPORTED_FESTIVALS)
+        raise ValueError(
+            f"지원하지 않는 festival_id입니다: {festival_id}. "
+            f"지원 ID: {supported_ids}"
+        )
+    if festival_name != expected_name:
+        raise ValueError(
+            f"festival_id와 festival_name이 일치하지 않습니다: "
+            f"{festival_id}의 이름은 '{expected_name}'이어야 합니다."
+        )
+
+
 load_dotenv(BASE_DIR / ".env")
 
 TOUR_API_KEY = os.getenv("TOUR_API_KEY", "")
@@ -22,7 +49,7 @@ PUBLIC_DATA_SERVICE_KEY = (
 MOBILE_APP = os.getenv("MOBILE_APP", "FestivalCongestionAI")
 MOBILE_OS = os.getenv("MOBILE_OS", "ETC")
 
-# 혼잡도 등급 기준 (커밋 테스트)
+# 혼잡도 등급 기준
 CONGESTION_LEVELS = [
     (0, 30, "여유"),
     (31, 60, "보통"),

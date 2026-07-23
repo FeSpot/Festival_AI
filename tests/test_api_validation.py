@@ -58,3 +58,60 @@ def test_prediction_request_accepts_hourly_weather():
 
     assert request.weather_by_hour[0].hour == 19
 
+
+@pytest.mark.parametrize(
+    "festival_id,festival_name",
+    [
+        ("unsupported_festival", "지원하지 않는 축제"),
+        ("busan_sea_festival", "부산국제영화제"),
+    ],
+)
+def test_prediction_request_rejects_unsupported_or_mismatched_festival(
+    festival_id,
+    festival_name,
+):
+    payload = dict(BASE_REQUEST)
+    payload["festival_id"] = festival_id
+    payload["festival_name"] = festival_name
+
+    with pytest.raises(ValidationError):
+        PredictionRequest(**payload)
+
+
+def test_prediction_request_rejects_place_outside_one_kilometer():
+    payload = dict(BASE_REQUEST)
+    payload["nearby_places"] = [
+        {"place_name": "범위 밖 장소", "category": "기타", "distance_m": 1000.1}
+    ]
+
+    with pytest.raises(ValidationError):
+        PredictionRequest(**payload)
+
+
+def test_prediction_request_rejects_period_longer_than_limit():
+    payload = dict(BASE_REQUEST)
+    payload["eventenddate"] = "20250815"
+
+    with pytest.raises(ValidationError, match="최대 14일"):
+        PredictionRequest(**payload)
+
+
+def test_prediction_request_rejects_too_many_nearby_places():
+    payload = dict(BASE_REQUEST)
+    payload["nearby_places"] = [
+        {"place_name": f"장소 {index}", "category": "기타", "distance_m": index}
+        for index in range(101)
+    ]
+
+    with pytest.raises(ValidationError):
+        PredictionRequest(**payload)
+
+
+def test_prediction_request_rejects_weather_outside_event_hours():
+    payload = dict(BASE_REQUEST)
+    payload["weather_by_hour"] = [
+        {"date": "2025-08-01", "hour": 7, "temperature": 27, "rain_mm": 0}
+    ]
+
+    with pytest.raises(ValidationError, match="운영 시간"):
+        PredictionRequest(**payload)

@@ -48,7 +48,12 @@ TourAPI의 축제 날짜는 `eventstartdate`, `eventenddate`이며 `YYYYMMDD` �
 - 축제별 주변 1km 장소 수집: `data/raw/nearby_places/{festival_id}_nearby_1km.csv`
 - 예측 실행: `src/predict.py`가 축제 정보와 해당 축제의 주변 장소 CSV를 함께 읽어 예측합니다.
 
+저장소의 기본 `festival_master.csv`에는 공식 발표된 2026년 세 축제 일정과
+대표 개최지 좌표가 들어 있습니다.
+
 부산 축제를 예시로 수집하려면 아래처럼 실행합니다. 부산 지역 코드는 `6`입니다.
+검색 결과 중 모델이 지원하는 부산바다축제, 부산국제록페스티벌,
+부산국제영화제만 `festival_master.csv`에 저장됩니다.
 
 ```powershell
 python src/collect_tourapi.py --mode festivals --event-start-date 20260801 --event-end-date 20261231 --area-code 6
@@ -99,9 +104,15 @@ http://127.0.0.1:8000/docs
 
 예측 요청은 `docs/example_request.json`처럼 `eventstartdate`, `eventenddate`를 넣어 보낼 수 있습니다.
 
+API는 다음 범위만 허용합니다.
+
+- 축제: 부산바다축제, 부산국제록페스티벌, 부산국제영화제
+- 축제 기간: 최대 14일
+- 주변 장소: 최대 100개, 축제장에서 1km 이내
+- 시간별 날씨: 축제 기간과 운영 시간 안에서 최대 336개
+
 ## 10. AI 담당자가 추가로 해야 할 일
 
-- 실제 부산 축제 장소 좌표 정리
 - 한국관광공사 OpenAPI 연결 확인
 - 주변 1km 장소 데이터 저장
 - 실제 방문자/혼잡도 기준 데이터 수집

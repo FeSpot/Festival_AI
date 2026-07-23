@@ -15,10 +15,22 @@ import pandas as pd
 import requests
 
 try:
-    from .config import MOBILE_APP, MOBILE_OS, RAW_DIR, TOUR_API_KEY
+    from .config import (
+        MOBILE_APP,
+        MOBILE_OS,
+        RAW_DIR,
+        SUPPORTED_FESTIVALS,
+        TOUR_API_KEY,
+    )
     from .features import format_tourapi_date, normalize_festival_period
 except ImportError:
-    from config import MOBILE_APP, MOBILE_OS, RAW_DIR, TOUR_API_KEY
+    from config import (
+        MOBILE_APP,
+        MOBILE_OS,
+        RAW_DIR,
+        SUPPORTED_FESTIVALS,
+        TOUR_API_KEY,
+    )
     from features import format_tourapi_date, normalize_festival_period
 
 
@@ -183,6 +195,31 @@ def search_festivals(
     return pd.DataFrame(rows)
 
 
+def keep_supported_festivals(festivals: pd.DataFrame) -> pd.DataFrame:
+    """TourAPI 결과에서 모델이 지원하는 세 축제만 정규화해 반환합니다."""
+    if festivals.empty or "festival_name" not in festivals.columns:
+        return festivals.iloc[0:0].copy()
+
+    result_rows = []
+    for festival_id, canonical_name in SUPPORTED_FESTIVALS.items():
+        matched = festivals[
+            festivals["festival_name"]
+            .fillna("")
+            .astype(str)
+            .str.contains(canonical_name, regex=False)
+        ]
+        if matched.empty:
+            continue
+        row = matched.iloc[0].copy()
+        row["festival_id"] = festival_id
+        row["festival_name"] = canonical_name
+        result_rows.append(row)
+
+    if not result_rows:
+        return festivals.iloc[0:0].copy()
+    return pd.DataFrame(result_rows).reset_index(drop=True)
+
+
 def save_festivals_from_tourapi(
     event_start_date: str | None = None,
     event_end_date: str | None = None,
@@ -201,8 +238,13 @@ def save_festivals_from_tourapi(
         area_code=area_code,
         sigungu_code=sigungu_code,
     )
+    festivals = keep_supported_festivals(festivals)
     if festivals.empty:
-        raise ValueError("TourAPI에서 수집된 축제 데이터가 없습니다.")
+        supported_names = ", ".join(SUPPORTED_FESTIVALS.values())
+        raise ValueError(
+            "TourAPI 결과에서 지원 축제를 찾지 못했습니다. "
+            f"지원 축제: {supported_names}"
+        )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     festivals.to_csv(output_path, index=False, encoding="utf-8-sig")

@@ -177,10 +177,17 @@ Invoke-RestMethod `
 
 필수 입력은 다음과 같습니다.
 
-- 축제 식별 정보: `festival_id`, `festival_name`
+- 축제 식별 정보: 아래에서 서로 일치하는 `festival_id`, `festival_name`
+  - `busan_sea_festival` / `부산바다축제`
+  - `busan_rock_festival` / `부산국제록페스티벌`
+  - `busan_film_festival` / `부산국제영화제`
 - 기간: `eventstartdate`와 `eventenddate`, 또는 `start_date`와 `end_date`, 또는 시작일과 `days`
 - 위치: `map_x`(경도), `map_y`(위도)
 - 주변 장소 목록: 장소명, 유형, 축제장과의 거리(m)
+
+입력 크기는 축제 기간 최대 14일, 주변 장소 최대 100개로 제한됩니다.
+주변 장소 거리는 0~1,000m여야 하며 시간별 날씨는 축제 기간과 운영 시간
+안에 있어야 합니다.
 
 `expected_total_visitors`, `main_event_hour`, `temperature`, `rain_mm`도 가급적 실제 값을 넣어야 합니다. 생략하면 코드의 기본값이 사용되어 예측 신뢰도가 떨어질 수 있습니다. 날짜·시간별 예보가 있으면 `weather_by_hour`에 넣을 수 있고, 해당 시간 슬롯의 `temperature`, `rain_mm`, `is_rain`이 예보값으로 대체됩니다.
 

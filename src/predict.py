@@ -9,7 +9,15 @@ import joblib
 import pandas as pd
 
 try:
-    from .config import MODEL_PATH, RAW_DIR
+    from .config import (
+        MAX_FESTIVAL_DAYS,
+        MAX_NEARBY_DISTANCE_M,
+        MAX_NEARBY_PLACES,
+        MAX_WEATHER_ITEMS,
+        MODEL_PATH,
+        RAW_DIR,
+        validate_supported_festival,
+    )
     from .features import (
         build_festival_prediction_rows,
         build_nearby_place_prediction_rows,
@@ -17,7 +25,15 @@ try:
         normalize_festival_period,
     )
 except ImportError:
-    from config import MODEL_PATH, RAW_DIR
+    from config import (
+        MAX_FESTIVAL_DAYS,
+        MAX_NEARBY_DISTANCE_M,
+        MAX_NEARBY_PLACES,
+        MAX_WEATHER_ITEMS,
+        MODEL_PATH,
+        RAW_DIR,
+        validate_supported_festival,
+    )
     from features import (
         build_festival_prediction_rows,
         build_nearby_place_prediction_rows,
@@ -65,6 +81,29 @@ def predict_dataframe(
 
 def predict_festival_and_nearby(festival: dict, nearby_places: pd.DataFrame) -> dict:
     festival = normalize_festival_period(festival)
+    validate_supported_festival(
+        str(festival["festival_id"]),
+        str(festival["festival_name"]),
+    )
+    if int(festival["days"]) > MAX_FESTIVAL_DAYS:
+        raise ValueError(f"축제 기간은 최대 {MAX_FESTIVAL_DAYS}일까지 지원합니다.")
+    if len(nearby_places) > MAX_NEARBY_PLACES:
+        raise ValueError(f"주변 장소는 최대 {MAX_NEARBY_PLACES}개까지 지원합니다.")
+    if "distance_m" in nearby_places.columns:
+        distances = pd.to_numeric(nearby_places["distance_m"], errors="coerce")
+        invalid_distance = distances.isna() | ~distances.between(
+            0,
+            MAX_NEARBY_DISTANCE_M,
+        )
+        if invalid_distance.any():
+            raise ValueError(
+                f"주변 장소 거리는 0~{MAX_NEARBY_DISTANCE_M}m 범위여야 합니다."
+            )
+    weather_items = festival.get("weather_by_hour") or festival.get("hourly_weather") or []
+    if len(weather_items) > MAX_WEATHER_ITEMS:
+        raise ValueError(
+            f"시간별 날씨는 최대 {MAX_WEATHER_ITEMS}개까지 지원합니다."
+        )
 
     festival_rows = build_festival_prediction_rows(festival, nearby_places)
     festival_rows["target_type"] = "festival"
@@ -135,26 +174,20 @@ def load_nearby_places_for_festival(festival_id: str) -> pd.DataFrame:
 
 
 def demo() -> None:
-    festival = {
-        "festival_id": "busan_sea_festival",
-        "festival_name": "부산바다축제",
-        "eventstartdate": "20250801",
-        "eventenddate": "20250803",
-        "start_hour": 8,
-        "end_hour": 24,
-        "map_x": 128.9666,
-        "map_y": 35.0475,
-        "expected_total_visitors": 80000,
-        "main_event_hour": 19,
-        "temperature": 29,
-        "rain_mm": 0,
-    }
-    nearby_places = pd.DataFrame(
-        [
-            {"place_name": "다대포해수욕장역 주변", "category": "교통", "distance_m": 300},
-            {"place_name": "축제장 입구 상권", "category": "음식점", "distance_m": 180},
-        ]
+    festival_master_path = RAW_DIR / "festival_master.csv"
+    if not festival_master_path.exists():
+        raise FileNotFoundError(f"축제 기준 파일이 없습니다: {festival_master_path}")
+
+    festival_master = pd.read_csv(festival_master_path)
+    if festival_master.empty:
+        raise ValueError(f"축제 기준 파일이 비어 있습니다: {festival_master_path}")
+
+    festival = festival_master.iloc[0].dropna().to_dict()
+    validate_supported_festival(
+        str(festival["festival_id"]),
+        str(festival["festival_name"]),
     )
+    nearby_places = load_nearby_places_for_festival(str(festival["festival_id"]))
     result = predict_festival_and_nearby(festival, nearby_places)
 
     print(json.dumps(result, ensure_ascii=False, indent=2)[:5000])

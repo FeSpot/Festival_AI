@@ -28,9 +28,19 @@ import pandas as pd
 import requests
 
 try:
-    from .config import PROCESSED_DIR, PUBLIC_DATA_SERVICE_KEY, RAW_DIR
+    from .config import (
+        PROCESSED_DIR,
+        PUBLIC_DATA_SERVICE_KEY,
+        RAW_DIR,
+        SUPPORTED_FESTIVALS,
+    )
 except ImportError:
-    from config import PROCESSED_DIR, PUBLIC_DATA_SERVICE_KEY, RAW_DIR
+    from config import (
+        PROCESSED_DIR,
+        PUBLIC_DATA_SERVICE_KEY,
+        RAW_DIR,
+        SUPPORTED_FESTIVALS,
+    )
 
 
 SOURCE_PAGE_URL = "https://www.data.go.kr/data/3057229/fileData.do"
@@ -190,7 +200,7 @@ CENTUM_STATIONS = (
 FESTIVALS = {
     "busan_sea_festival": FestivalConfig(
         festival_id="busan_sea_festival",
-        festival_name="부산바다축제",
+        festival_name=SUPPORTED_FESTIVALS["busan_sea_festival"],
         expected_total_visitors=80000,
         main_event_hour=19,
         temperature=29.0,
@@ -199,7 +209,7 @@ FESTIVALS = {
     ),
     "busan_rock_festival": FestivalConfig(
         festival_id="busan_rock_festival",
-        festival_name="부산국제록페스티벌",
+        festival_name=SUPPORTED_FESTIVALS["busan_rock_festival"],
         expected_total_visitors=65000,
         main_event_hour=20,
         temperature=22.0,
@@ -208,7 +218,7 @@ FESTIVALS = {
     ),
     "busan_film_festival": FestivalConfig(
         festival_id="busan_film_festival",
-        festival_name="부산국제영화제",
+        festival_name=SUPPORTED_FESTIVALS["busan_film_festival"],
         expected_total_visitors=120000,
         main_event_hour=18,
         temperature=21.0,
