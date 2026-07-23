@@ -89,8 +89,16 @@ class PredictionRequest(BaseModel):
     )
     start_hour: int = Field(default=8, ge=0, le=23, json_schema_extra={"example": 8})
     end_hour: int = Field(default=24, ge=1, le=24, json_schema_extra={"example": 24})
-    map_x: float = Field(json_schema_extra={"example": 128.9666})
-    map_y: float = Field(json_schema_extra={"example": 35.0475})
+    map_x: float = Field(
+        ge=-180,
+        le=180,
+        json_schema_extra={"example": 128.9666},
+    )
+    map_y: float = Field(
+        ge=-90,
+        le=90,
+        json_schema_extra={"example": 35.0475},
+    )
     expected_total_visitors: int = Field(
         default=50000,
         ge=1,
@@ -114,6 +122,11 @@ class PredictionRequest(BaseModel):
             raise ValueError("eventenddate, end_date, days 중 하나는 필요합니다.")
         if self.start_hour >= self.end_hour:
             raise ValueError("end_hour는 start_hour보다 커야 합니다.")
+        if not self.start_hour <= self.main_event_hour < self.end_hour:
+            raise ValueError(
+                "main_event_hour는 start_hour 이상, end_hour 미만이어야 합니다."
+            )
+
         normalized_period = normalize_festival_period(
             self.model_dump(exclude={"nearby_places"}, exclude_none=True)
         )

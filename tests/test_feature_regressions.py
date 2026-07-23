@@ -1,8 +1,10 @@
 import pandas as pd
+import pytest
 
 from src.features import (
     build_nearby_place_prediction_rows,
     map_past_events_to_festival,
+    normalize_festival_period,
 )
 
 
@@ -36,3 +38,14 @@ def test_past_event_mapping_adds_time_features_without_key_error():
     assert rows.iloc[0]["hour"] == 10
     assert rows.iloc[0]["is_lunch_time"] == 0
     assert rows.iloc[0]["is_opening_time"] == 1
+
+
+def test_period_normalization_rejects_conflicting_date_formats():
+    festival = {
+        "start_date": "2025-08-01",
+        "eventstartdate": "20250802",
+        "days": 1,
+    }
+
+    with pytest.raises(ValueError, match="시작일"):
+        normalize_festival_period(festival)

@@ -115,3 +115,63 @@ def test_prediction_request_rejects_weather_outside_event_hours():
 
     with pytest.raises(ValidationError, match="운영 시간"):
         PredictionRequest(**payload)
+
+
+@pytest.mark.parametrize(
+    "patch,error_message",
+    [
+        ({"start_date": "2025-08-02"}, "시작일"),
+        ({"end_date": "2025-08-04"}, "종료일"),
+        ({"days": 2}, "days"),
+    ],
+)
+def test_prediction_request_rejects_conflicting_period_inputs(
+    patch,
+    error_message,
+):
+    payload = dict(BASE_REQUEST)
+    payload.update(patch)
+
+    with pytest.raises(ValidationError, match=error_message):
+        PredictionRequest(**payload)
+
+
+def test_prediction_request_accepts_matching_period_inputs():
+    payload = dict(BASE_REQUEST)
+    payload.update(
+        {
+            "start_date": "2025-08-01",
+            "end_date": "2025-08-03",
+            "days": 3,
+        }
+    )
+
+    request = PredictionRequest(**payload)
+
+    assert request.days == 3
+
+
+def test_prediction_request_rejects_main_event_outside_operating_hours():
+    payload = dict(BASE_REQUEST)
+    payload["end_hour"] = 19
+    payload["main_event_hour"] = 19
+
+    with pytest.raises(ValidationError, match="main_event_hour"):
+        PredictionRequest(**payload)
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("map_x", -180.1),
+        ("map_x", 180.1),
+        ("map_y", -90.1),
+        ("map_y", 90.1),
+    ],
+)
+def test_prediction_request_rejects_invalid_coordinates(field, value):
+    payload = dict(BASE_REQUEST)
+    payload[field] = value
+
+    with pytest.raises(ValidationError):
+        PredictionRequest(**payload)

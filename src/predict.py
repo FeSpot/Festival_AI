@@ -87,6 +87,21 @@ def predict_festival_and_nearby(festival: dict, nearby_places: pd.DataFrame) -> 
     )
     if int(festival["days"]) > MAX_FESTIVAL_DAYS:
         raise ValueError(f"축제 기간은 최대 {MAX_FESTIVAL_DAYS}일까지 지원합니다.")
+    start_hour = int(festival.get("start_hour", 8))
+    end_hour = int(festival.get("end_hour", 24))
+    main_event_hour = int(festival.get("main_event_hour", 19))
+    if start_hour >= end_hour:
+        raise ValueError("end_hour는 start_hour보다 커야 합니다.")
+    if not start_hour <= main_event_hour < end_hour:
+        raise ValueError(
+            "main_event_hour는 start_hour 이상, end_hour 미만이어야 합니다."
+        )
+    map_x = float(festival["map_x"])
+    map_y = float(festival["map_y"])
+    if not -180 <= map_x <= 180:
+        raise ValueError("map_x는 -180~180 범위의 경도여야 합니다.")
+    if not -90 <= map_y <= 90:
+        raise ValueError("map_y는 -90~90 범위의 위도여야 합니다.")
     if len(nearby_places) > MAX_NEARBY_PLACES:
         raise ValueError(f"주변 장소는 최대 {MAX_NEARBY_PLACES}개까지 지원합니다.")
     if "distance_m" in nearby_places.columns:

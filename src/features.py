@@ -59,6 +59,30 @@ def normalize_festival_period(festival: dict) -> dict:
     예측 로직은 start_date(YYYY-MM-DD)와 days를 사용하므로 여기서 변환합니다.
     """
     result = dict(festival)
+    start_values = [
+        (field_name, result.get(field_name))
+        for field_name in ("start_date", "eventstartdate", "eventStartDate")
+        if _has_value(result.get(field_name))
+    ]
+    parsed_starts = [
+        (field_name, parse_festival_date(value, field_name))
+        for field_name, value in start_values
+    ]
+    if len({parsed.date() for _, parsed in parsed_starts}) > 1:
+        raise ValueError("시작일 입력값들이 서로 일치하지 않습니다.")
+
+    end_values = [
+        (field_name, result.get(field_name))
+        for field_name in ("end_date", "eventenddate", "eventEndDate")
+        if _has_value(result.get(field_name))
+    ]
+    parsed_ends = [
+        (field_name, parse_festival_date(value, field_name))
+        for field_name, value in end_values
+    ]
+    if len({parsed.date() for _, parsed in parsed_ends}) > 1:
+        raise ValueError("종료일 입력값들이 서로 일치하지 않습니다.")
+
     raw_start = _first_value(
         result.get("start_date"),
         result.get("eventstartdate"),
@@ -79,6 +103,11 @@ def normalize_festival_period(festival: dict) -> dict:
             raise ValueError("eventenddate는 eventstartdate보다 빠를 수 없습니다.")
         result["end_date"] = end.strftime(ISO_DATE_FORMAT)
         result["days"] = (end - start).days + 1
+        raw_days = festival.get("days")
+        if _has_value(raw_days) and int(raw_days) != result["days"]:
+            raise ValueError(
+                "days가 시작일과 종료일로 계산한 축제 기간과 일치하지 않습니다."
+            )
     else:
         raw_days = result.get("days")
         if not _has_value(raw_days):

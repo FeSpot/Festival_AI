@@ -59,6 +59,7 @@ def test_direct_prediction_rejects_place_outside_one_kilometer():
         "days": 1,
         "start_hour": 8,
         "end_hour": 9,
+        "main_event_hour": 8,
         "map_x": 128.968,
         "map_y": 35.046,
     }
@@ -68,3 +69,32 @@ def test_direct_prediction_rejects_place_outside_one_kilometer():
 
     with pytest.raises(ValueError, match="0~1000m"):
         predict_festival_and_nearby(festival, nearby)
+
+
+@pytest.mark.parametrize(
+    "patch,error_message",
+    [
+        ({"main_event_hour": 9}, "main_event_hour"),
+        ({"map_x": 181}, "map_x"),
+        ({"map_y": 91}, "map_y"),
+    ],
+)
+def test_direct_prediction_rejects_invalid_time_or_coordinates(
+    patch,
+    error_message,
+):
+    festival = {
+        "festival_id": "busan_sea_festival",
+        "festival_name": "부산바다축제",
+        "start_date": "2025-08-01",
+        "days": 1,
+        "start_hour": 8,
+        "end_hour": 9,
+        "main_event_hour": 8,
+        "map_x": 128.968,
+        "map_y": 35.046,
+    }
+    festival.update(patch)
+
+    with pytest.raises(ValueError, match=error_message):
+        predict_festival_and_nearby(festival, pd.DataFrame())
