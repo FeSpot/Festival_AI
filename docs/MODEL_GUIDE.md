@@ -175,6 +175,28 @@ Invoke-RestMethod `
 
 요청 본문 예시는 `docs/example_request.json`에 있습니다. 날짜는 TourAPI 형식인 `YYYYMMDD` 또는 `YYYY-MM-DD`를 사용할 수 있습니다.
 
+축제 ID만으로 외부 데이터를 자동 결합할 수도 있습니다.
+
+```powershell
+$body = '{"festival_id":"busan_sea_festival"}'
+Invoke-RestMethod `
+  -Uri http://127.0.0.1:8000/predict/auto `
+  -Method Post `
+  -ContentType 'application/json; charset=utf-8' `
+  -Body $body
+```
+
+`/predict/auto`는 다음 순서로 입력을 구성합니다.
+
+1. TourAPI에서 지원 축제의 일정·좌표와 주변 1km 장소를 조회합니다.
+2. 기상청 단기예보가 축제 기간을 포함하면 시간별 기온·강수량을 적용합니다.
+3. 조회가 실패하면 이전 캐시를, 캐시도 없으면 `data/raw`의 기본값을 사용합니다.
+4. 응답의 `data_metadata`에 각 값의 출처와 캐시·추정 여부를 표시합니다.
+
+외부 데이터 캐시는 `data/cache/`에 3시간 동안 유지됩니다. TourAPI에는 예상
+방문객 수 항목이 없으므로 `expected_total_visitors`는 기준 파일의 추정값이며
+`data_metadata.expected_total_visitors.is_estimated`가 `true`로 반환됩니다.
+
 필수 입력은 다음과 같습니다.
 
 - 축제 식별 정보: 아래에서 서로 일치하는 `festival_id`, `festival_name`
@@ -260,7 +282,7 @@ print(bundle["evaluation"])
 - 학습 범위가 부산 3개 축제와 2022~2025년에 한정되어, 새로운 지역·축제 유형에 대한 일반화 성능은 보장되지 않습니다.
 - 주변 장소 학습행은 현재 대부분 인근 도시철도역입니다. 카페나 음식점 같은 새로운 유형은 입력할 수 있지만 학습 근거가 적습니다.
 - 일부 버스·도로 자료는 축제 당일 관측이 아니라 다른 관측일의 시간대 패턴을 옮긴 값입니다.
-- 날짜·시간별 날씨를 넣지 않으면 하나의 `temperature`, `rain_mm` 기본값이 전체 기간에 반복됩니다. 운영 환경에서는 `weather_by_hour`에 예보/실측 날씨를 연결하는 것이 좋습니다.
+- 수동 `/predict`에 날짜·시간별 날씨를 넣지 않으면 하나의 `temperature`, `rain_mm` 기본값이 전체 기간에 반복됩니다. `/predict/auto`도 축제일이 단기예보 범위 밖이거나 API 조회에 실패하면 같은 기본값을 사용하고 이를 응답 메타데이터에 표시합니다.
 - 최신 연도 홀드아웃은 시간 누수를 줄이지만, 결과는 현재 지원하는 부산 3개 축제에만 적용됩니다.
 
 코드 기준 상세 위치는 다음과 같습니다.
@@ -269,4 +291,5 @@ print(bundle["evaluation"])
 - 특성 생성: `src/features.py`
 - 학습과 평가: `src/train_model.py`
 - 모델 로딩과 예측: `src/predict.py`
+- 외부 API 자동 보강과 캐시: `src/live_data.py`
 - HTTP API: `src/api.py`

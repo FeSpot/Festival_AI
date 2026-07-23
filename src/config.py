@@ -8,6 +8,7 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 DATA_DIR = BASE_DIR / "data"
 RAW_DIR = DATA_DIR / "raw"
 PROCESSED_DIR = DATA_DIR / "processed"
+CACHE_DIR = DATA_DIR / "cache"
 MODEL_DIR = BASE_DIR / "models"
 MODEL_PATH = MODEL_DIR / "congestion_model.joblib"
 
@@ -21,6 +22,7 @@ MAX_FESTIVAL_DAYS = 14
 MAX_NEARBY_PLACES = 100
 MAX_WEATHER_ITEMS = MAX_FESTIVAL_DAYS * 24
 MAX_NEARBY_DISTANCE_M = 1000
+LIVE_DATA_CACHE_HOURS = 3
 
 
 def validate_supported_festival(festival_id: str, festival_name: str) -> None:

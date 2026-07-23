@@ -34,7 +34,9 @@ pip install -r requirements.txt
 copy .env.example .env
 ```
 
-`.env` 파일을 열고 `TOUR_API_KEY`에 공공데이터포털 서비스키를 넣습니다.
+`.env` 파일을 열고 `TOUR_API_KEY`와 `PUBLIC_DATA_SERVICE_KEY`에
+공공데이터포털 서비스키를 넣습니다. 각각 TourAPI와 기상청 단기예보 조회에
+사용됩니다.
 
 ## 6. 한국관광공사 TourAPI에서 축제 일정 가져오기
 
@@ -104,6 +106,27 @@ http://127.0.0.1:8000/docs
 
 예측 요청은 `docs/example_request.json`처럼 `eventstartdate`, `eventenddate`를 넣어 보낼 수 있습니다.
 
+축제 ID만 보내 일정·좌표·주변 장소·날씨를 자동으로 결합하려면
+`POST /predict/auto`를 사용합니다.
+
+```powershell
+$body = '{"festival_id":"busan_sea_festival"}'
+Invoke-RestMethod `
+  -Uri http://127.0.0.1:8000/predict/auto `
+  -Method Post `
+  -ContentType 'application/json; charset=utf-8' `
+  -Body $body
+```
+
+자동 예측은 최신 캐시가 없을 때 TourAPI와 기상청 단기예보 API를 조회합니다.
+외부 API 갱신에 실패하면 이전 캐시, 저장소의 기본 CSV 순서로 대체합니다.
+캐시는 `data/cache/`에 저장되며 3시간 동안 재사용됩니다. 최신 캐시가 있어도
+다시 조회하려면 요청 본문에 `"force_refresh": true`를 추가합니다.
+
+응답의 `data_metadata`에는 축제 정보, 주변 장소, 날씨, 예상 방문객 수의
+출처와 캐시·추정 여부가 표시됩니다. TourAPI는 예상 방문객 수를 제공하지
+않으므로 현재 예상 방문객 수는 항상 `is_estimated: true`로 표시됩니다.
+
 API는 다음 범위만 허용합니다.
 
 - 축제: 부산바다축제, 부산국제록페스티벌, 부산국제영화제
@@ -114,9 +137,7 @@ API는 다음 범위만 허용합니다.
 - 메인 행사 시간: 축제 운영 시간 안에서만 허용
 - 좌표: 경도 -180~180, 위도 -90~90
 
-## 10. AI 담당자가 추가로 해야 할 일
+## 10. 추가로 필요한 데이터 개선
 
-- 한국관광공사 OpenAPI 연결 확인
-- 주변 1km 장소 데이터 저장
 - 실제 방문자/혼잡도 기준 데이터 수집
 - 규칙 기반 혼잡도 점수를 실제 데이터 기반으로 개선

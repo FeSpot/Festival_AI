@@ -12,9 +12,11 @@ try:
         MAX_NEARBY_DISTANCE_M,
         MAX_NEARBY_PLACES,
         MAX_WEATHER_ITEMS,
+        SUPPORTED_FESTIVALS,
         validate_supported_festival,
     )
     from .features import parse_festival_date, parse_timestamp, normalize_festival_period
+    from .live_data import build_live_prediction_input
     from .predict import predict_festival_and_nearby
 except ImportError:
     from config import (
@@ -22,9 +24,11 @@ except ImportError:
         MAX_NEARBY_DISTANCE_M,
         MAX_NEARBY_PLACES,
         MAX_WEATHER_ITEMS,
+        SUPPORTED_FESTIVALS,
         validate_supported_festival,
     )
     from features import parse_festival_date, parse_timestamp, normalize_festival_period
+    from live_data import build_live_prediction_input
     from predict import predict_festival_and_nearby
 
 
@@ -163,6 +167,24 @@ class PredictionRequest(BaseModel):
         return self
 
 
+class AutoPredictionRequest(BaseModel):
+    festival_id: str = Field(json_schema_extra={"example": "busan_sea_festival"})
+    force_refresh: bool = Field(
+        default=False,
+        description="캐시가 최신이어도 외부 API 갱신을 시도합니다.",
+    )
+
+    @field_validator("festival_id")
+    @classmethod
+    def validate_festival_id(cls, value: str) -> str:
+        if value not in SUPPORTED_FESTIVALS:
+            supported_ids = ", ".join(SUPPORTED_FESTIVALS)
+            raise ValueError(
+                f"지원하지 않는 festival_id입니다: {value}. 지원 ID: {supported_ids}"
+            )
+        return value
+
+
 @app.get("/")
 def root() -> dict:
     return {"message": "Festival Congestion AI 서버가 실행 중입니다."}
@@ -183,3 +205,14 @@ def predict(request: PredictionRequest) -> dict:
         places_df["category"] = places_df["place_category"]
 
     return predict_festival_and_nearby(festival, places_df)
+
+
+@app.post("/predict/auto")
+def predict_auto(request: AutoPredictionRequest) -> dict:
+    festival, nearby_places, metadata = build_live_prediction_input(
+        request.festival_id,
+        force_refresh=request.force_refresh,
+    )
+    result = predict_festival_and_nearby(festival, nearby_places)
+    result["data_metadata"] = metadata
+    return result

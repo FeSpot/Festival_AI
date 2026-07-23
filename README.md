@@ -6,7 +6,7 @@
 
 - [데이터 학습 및 모델 사용 가이드](docs/MODEL_GUIDE.md): 데이터 출처, 혼잡 점수 생성법, 학습·평가 방식, 모델/API 사용법, 한계
 - [실행 가이드](docs/RUN_GUIDE.md): 환경 설정부터 데이터 수집, 학습, 서버 실행까지의 순서
-- [API 요청 예시](docs/example_request.json): `/predict`에 전달하는 JSON 예시
+- [API 요청 예시](docs/example_request.json): 수동 `/predict`에 전달하는 JSON 예시
 
 핵심 흐름은 다음과 같습니다.
 
@@ -34,6 +34,8 @@
 - 한국관광공사 TourAPI에서 축제 일정과 주변 장소 데이터를 수집할 수 있습니다.
 - TourAPI 검색 결과 중 모델이 지원하는 3개 축제만 기준 파일에 저장합니다.
 - 축제별로 주변 1km 장소 데이터를 개별 CSV로 저장해 예측 시 바로 불러올 수 있습니다.
+- `/predict/auto`는 축제 ID만 받아 TourAPI 일정·주변 장소와 기상청 단기예보를 자동 결합합니다.
+- 외부 API 실패 시 캐시와 기본값으로 대체하고 결과에 데이터 출처 및 추정 여부를 표시합니다.
 - 예측 결과는 축제장 혼잡도와 주변 장소별 혼잡도를 함께 포함하는 JSON 구조로 반환됩니다.
 
 ## 폴더 구조
@@ -47,6 +49,7 @@ festival-congestion-ai/
 ├─ src/
 │  ├─ config.py               # 환경변수, 공통 설정
 │  ├─ collect_tourapi.py       # 한국관광공사 OpenAPI 수집 코드
+│  ├─ live_data.py              # 외부 API 자동 보강, 캐시, 대체 처리
 │  ├─ features.py             # 시간대/특징 데이터 생성
 │  ├─ train_model.py           # 모델 학습
 │  ├─ predict.py               # 예측 함수
@@ -81,6 +84,16 @@ API 서버 실행 후 브라우저에서 아래 주소를 열면 됩니다.
 ```text
 http://127.0.0.1:8000/docs
 ```
+
+자동 예측의 요청 본문은 축제 ID 하나면 됩니다.
+
+```json
+{"festival_id": "busan_sea_festival"}
+```
+
+지원 ID는 `busan_sea_festival`, `busan_rock_festival`,
+`busan_film_festival`입니다. 응답의 `data_metadata`에서 실제 API, 캐시,
+기본값 중 무엇을 사용했는지 확인할 수 있습니다.
 
 ## 주의
 
