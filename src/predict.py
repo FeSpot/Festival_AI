@@ -88,6 +88,82 @@ def _optional_coordinate(value: object) -> float | None:
     return round(coordinate, 7) if math.isfinite(coordinate) else None
 
 
+NEARBY_CATEGORY_GROUPS = {
+    "restaurants": {
+        "label": "음식점",
+        "aliases": ("음식", "음식점", "restaurant", "fd6"),
+    },
+    "cafes": {
+        "label": "카페",
+        "aliases": ("카페", "cafe", "ce7"),
+    },
+    "parking_lots": {
+        "label": "주차장",
+        "aliases": ("주차", "주차장", "parking", "pk6"),
+    },
+}
+
+
+def _matches_nearby_category(category: object, aliases: tuple[str, ...]) -> bool:
+    normalized = str(category or "").strip().lower()
+    return any(alias in normalized for alias in aliases)
+
+
+def build_nearby_category_congestion(
+    nearby_items: list[dict],
+) -> dict[str, dict]:
+    """음식점·카페·주차장의 평균 혼잡도와 장소 목록을 구성합니다."""
+    result = {}
+    for key, settings in NEARBY_CATEGORY_GROUPS.items():
+        matched = [
+            item
+            for item in nearby_items
+            if _matches_nearby_category(
+                item.get("category"),
+                settings["aliases"],
+            )
+        ]
+        matched = sorted(
+            matched,
+            key=lambda item: float(item["score"]),
+            reverse=True,
+        )
+        if matched:
+            average_score = round(
+                sum(float(item["score"]) for item in matched) / len(matched),
+                1,
+            )
+            level = congestion_level(average_score)
+        else:
+            average_score = None
+            level = "정보 없음"
+
+        result[key] = {
+            "category": settings["label"],
+            "place_count": len(matched),
+            "average_score": average_score,
+            "level": level,
+            "places": matched[:10],
+        }
+    return result
+
+
+def _nearby_prediction_item(place: pd.Series) -> dict:
+    item = {
+        "place_name": place.get("place_name", "주변 장소"),
+        "category": place.get("place_category", "unknown"),
+        "distance_m": round(float(place.get("distance_m", 0)), 1),
+        "score": place["congestion_score"],
+        "level": place["congestion_level"],
+    }
+    longitude = _optional_coordinate(place.get("map_x"))
+    latitude = _optional_coordinate(place.get("map_y"))
+    if longitude is not None and latitude is not None:
+        item["longitude"] = longitude
+        item["latitude"] = latitude
+    return item
+
+
 def build_arrival_recommendations(
     festival_predictions: pd.DataFrame,
     main_event_hour: int,
@@ -211,6 +287,9 @@ def predict_festival_and_nearby(festival: dict, nearby_places: pd.DataFrame) -> 
                 "level": row["congestion_level"],
             },
             "nearby_1km_congestion": [],
+            "nearby_1km_category_congestion": build_nearby_category_congestion(
+                []
+            ),
         }
 
         if len(nearby_pred) > 0:
@@ -218,21 +297,15 @@ def predict_festival_and_nearby(festival: dict, nearby_places: pd.DataFrame) -> 
                 (nearby_pred["date"] == row["date"])
                 & (nearby_pred["hour"] == row["hour"])
             ]
-            subset = subset.sort_values("congestion_score", ascending=False).head(20)
-            for _, place in subset.iterrows():
-                nearby_item = {
-                    "place_name": place.get("place_name", "주변 장소"),
-                    "category": place.get("place_category", "unknown"),
-                    "distance_m": round(float(place.get("distance_m", 0)), 1),
-                    "score": place["congestion_score"],
-                    "level": place["congestion_level"],
-                }
-                longitude = _optional_coordinate(place.get("map_x"))
-                latitude = _optional_coordinate(place.get("map_y"))
-                if longitude is not None and latitude is not None:
-                    nearby_item["longitude"] = longitude
-                    nearby_item["latitude"] = latitude
-                item["nearby_1km_congestion"].append(nearby_item)
+            subset = subset.sort_values("congestion_score", ascending=False)
+            nearby_items = [
+                _nearby_prediction_item(place)
+                for _, place in subset.iterrows()
+            ]
+            item["nearby_1km_congestion"] = nearby_items[:20]
+            item["nearby_1km_category_congestion"] = (
+                build_nearby_category_congestion(nearby_items)
+            )
         predictions.append(item)
 
     return {

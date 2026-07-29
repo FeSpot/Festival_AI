@@ -297,6 +297,48 @@ print(result)
 }
 ```
 
+시간대별 음식점·카페·주차장 혼잡도는 다음 구조로 반환됩니다. `average_score`는
+해당 카테고리에 포함된 모든 장소의 평균 점수이며, `places`에는 혼잡도순 상위
+10개 장소가 포함됩니다.
+
+```json
+{
+  "nearby_1km_category_congestion": {
+    "restaurants": {
+      "category": "음식점",
+      "place_count": 12,
+      "average_score": 64.2,
+      "level": "혼잡",
+      "places": [
+        {
+          "place_name": "주변 음식점",
+          "category": "음식",
+          "distance_m": 180.0,
+          "score": 71.4,
+          "level": "혼잡",
+          "longitude": 128.967,
+          "latitude": 35.047
+        }
+      ]
+    },
+    "cafes": {
+      "category": "카페",
+      "place_count": 8,
+      "average_score": 52.1,
+      "level": "보통",
+      "places": []
+    },
+    "parking_lots": {
+      "category": "주차장",
+      "place_count": 5,
+      "average_score": 78.3,
+      "level": "혼잡",
+      "places": []
+    }
+  }
+}
+```
+
 ## 8. 모델 파일에 저장된 내용 확인
 
 `congestion_model.joblib`은 단순 모델뿐 아니라 전처리 파이프라인과 특성 목록, 평가 분할 정보도 함께 저장합니다.

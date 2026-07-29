@@ -52,6 +52,10 @@ def test_predict_smoke_with_trained_festival_demo_input():
         "latitude": 35.0475,
     }
     assert result["arrival_recommendations"][0]["recommended_arrival_time"] == "19:00"
+    category_result = result["predictions"][0][
+        "nearby_1km_category_congestion"
+    ]
+    assert set(category_result) == {"restaurants", "cafes", "parking_lots"}
     nearby_result = result["predictions"][0]["nearby_1km_congestion"][0]
     assert nearby_result["longitude"] == 128.965
     assert nearby_result["latitude"] == 35.048
