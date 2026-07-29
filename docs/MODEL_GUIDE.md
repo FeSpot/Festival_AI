@@ -193,6 +193,7 @@ Invoke-RestMethod `
 3. 기상청 단기예보가 축제 기간을 포함하면 시간별 기온·강수량을 적용합니다.
 4. 조회가 실패하면 이전 캐시를, 캐시도 없으면 `data/raw`의 기본값을 사용합니다.
 5. 응답의 `data_metadata`에 각 값의 출처와 캐시·추정 여부를 표시합니다.
+6. 주요 행사 1~3시간 전 중 혼잡도가 가장 낮은 시간을 일차별 추천 도착 시간으로 제공합니다.
 
 외부 데이터 캐시는 `data/cache/`에 3시간 동안 유지됩니다. TourAPI에는 예상
 방문객 수 항목이 없으므로 `expected_total_visitors`는 기준 파일의 추정값이며
@@ -274,6 +275,27 @@ print(result)
 점수가 포함됩니다. 좌표가 있는 주변 장소에는 `longitude`와 `latitude`가
 포함되어 카카오 지도 마커에 사용할 수 있습니다. 모델의 원시 예측값은 최종
 단계에서 0~100으로 제한하고 소수점 첫째 자리로 반올림합니다.
+
+추천 도착 시간은 다음 구조로 반환됩니다.
+
+```json
+{
+  "arrival_recommendations": [
+    {
+      "date": "2026-08-07",
+      "day": "1일차",
+      "recommended_arrival_time": "17:00",
+      "recommended_arrival_window": "17:00~18:00",
+      "main_event_time": "19:00",
+      "expected_congestion": {
+        "score": 42.3,
+        "level": "보통"
+      },
+      "reason": "주요 행사 1~3시간 전 시간대 중 예상 혼잡도가 가장 낮습니다."
+    }
+  ]
+}
+```
 
 ## 8. 모델 파일에 저장된 내용 확인
 

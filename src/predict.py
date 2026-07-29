@@ -88,6 +88,60 @@ def _optional_coordinate(value: object) -> float | None:
     return round(coordinate, 7) if math.isfinite(coordinate) else None
 
 
+def build_arrival_recommendations(
+    festival_predictions: pd.DataFrame,
+    main_event_hour: int,
+) -> list[dict]:
+    """일차별로 주요 행사 전에 도착하기 좋은 저혼잡 시간대를 선택합니다."""
+    if festival_predictions.empty:
+        return []
+
+    recommendations = []
+    for _, daily_rows in festival_predictions.groupby("date", sort=False):
+        daily_rows = daily_rows.sort_values("hour")
+        preferred_rows = daily_rows[
+            daily_rows["hour"].between(
+                max(0, main_event_hour - 3),
+                main_event_hour - 1,
+            )
+        ]
+
+        if not preferred_rows.empty:
+            candidates = preferred_rows
+            reason = (
+                "주요 행사 1~3시간 전 시간대 중 예상 혼잡도가 가장 낮습니다."
+            )
+        else:
+            candidates = daily_rows[daily_rows["hour"] <= main_event_hour]
+            if candidates.empty:
+                candidates = daily_rows
+            reason = (
+                "주요 행사 1~3시간 전 예측이 없어 이용 가능한 시간 중 "
+                "예상 혼잡도가 가장 낮은 시간을 선택했습니다."
+            )
+
+        best = candidates.sort_values(
+            ["congestion_score", "hour"],
+            ascending=[True, False],
+        ).iloc[0]
+        hour = int(best["hour"])
+        recommendations.append(
+            {
+                "date": best["date"],
+                "day": f"{int(best['festival_day'])}일차",
+                "recommended_arrival_time": f"{hour:02d}:00",
+                "recommended_arrival_window": best["time_label"],
+                "main_event_time": f"{main_event_hour:02d}:00",
+                "expected_congestion": {
+                    "score": best["congestion_score"],
+                    "level": best["congestion_level"],
+                },
+                "reason": reason,
+            }
+        )
+    return recommendations
+
+
 def predict_festival_and_nearby(festival: dict, nearby_places: pd.DataFrame) -> dict:
     festival = normalize_festival_period(festival)
     validate_supported_festival(
@@ -191,6 +245,10 @@ def predict_festival_and_nearby(festival: dict, nearby_places: pd.DataFrame) -> 
         "end_date": festival["end_date"],
         "days": int(festival["days"]),
         "period": f"{festival['start_date']} ~ {festival['end_date']}",
+        "arrival_recommendations": build_arrival_recommendations(
+            festival_pred,
+            main_event_hour,
+        ),
         "predictions": predictions,
     }
 
