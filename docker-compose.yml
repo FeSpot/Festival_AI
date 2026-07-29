@@ -1,0 +1,16 @@
+services:
+  ai-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: festival-ai:latest
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - festival-ai-cache:/app/data/cache
+    restart: unless-stopped
+
+volumes:
+  festival-ai-cache:

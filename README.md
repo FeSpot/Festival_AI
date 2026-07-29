@@ -77,6 +77,41 @@ python src/predict.py
 uvicorn src.api:app --reload
 ```
 
+## Docker로 API 실행
+
+실제 API 키를 `.env`에 입력한 뒤 AI 서버 이미지를 빌드하고 실행합니다.
+학습된 모델 파일은 Git에 저장하지 않고, 이미지 빌드 과정에서
+`data/processed/historical_training_data.csv`를 사용해 생성합니다.
+
+```powershell
+copy .env.example .env
+docker compose up --build -d
+```
+
+실행 확인:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+같은 Docker Compose 네트워크의 백엔드는 다음 주소로 호출할 수 있습니다.
+
+```text
+http://ai-server:8000/predict/auto
+```
+
+호스트에서 실행되는 백엔드는 다음 주소를 사용합니다.
+
+```text
+http://127.0.0.1:8000/predict/auto
+```
+
+종료:
+
+```powershell
+docker compose down
+```
+
 모델 평가는 데이터의 가장 최신 연도를 검증용으로 분리하고, 이전 연도만으로
 학습한 결과를 최신 연도 홀드아웃의 `MAE`, `R2`로 출력합니다. 평가가 끝나면
 실제 저장 모델은 최신 연도를 포함한 전체 데이터로 다시 학습합니다.
