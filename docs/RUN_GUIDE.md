@@ -125,6 +125,81 @@ Invoke-RestMethod `
   -Body $body
 ```
 
+특정 날짜와 시간대의 축제장 및 주변 1km 혼잡도만 필요하면
+`POST /predict/time`을 사용합니다.
+
+```powershell
+$body = @'
+{
+  "festival_id": "busan_sea_festival",
+  "date": "2026-08-07",
+  "time": "19:00",
+  "force_refresh": false
+}
+'@
+
+Invoke-RestMethod `
+  -Uri http://127.0.0.1:8000/predict/time `
+  -Method Post `
+  -ContentType 'application/json; charset=utf-8' `
+  -Body $body
+```
+
+정상 응답:
+
+```json
+{
+  "festival_id": "busan_sea_festival",
+  "festival_name": "부산바다축제",
+  "date": "2026-08-07",
+  "time": "19:00",
+  "time_range": "19:00~20:00",
+  "festival_congestion": {
+    "score": 66.7,
+    "level": "혼잡"
+  },
+  "nearby_1km_congestion": [
+    {
+      "place_name": "다대포 원조해물칼국수",
+      "category": "음식",
+      "distance_m": 103.1,
+      "score": 66.3,
+      "level": "혼잡",
+      "longitude": 128.9683988,
+      "latitude": 35.0472971
+    }
+  ],
+  "nearby_1km_category_congestion": {
+    "restaurants": {
+      "category": "음식점",
+      "place_count": 15,
+      "average_score": 66.3,
+      "level": "혼잡",
+      "places": []
+    },
+    "cafes": {
+      "category": "카페",
+      "place_count": 15,
+      "average_score": 64.5,
+      "level": "혼잡",
+      "places": []
+    },
+    "parking_lots": {
+      "category": "주차장",
+      "place_count": 15,
+      "average_score": 63.8,
+      "level": "혼잡",
+      "places": []
+    }
+  },
+  "data_metadata": {}
+}
+```
+
+`time`은 `HH:00` 형식의 정각만 허용합니다. 요청 날짜나 시간이 축제 예측
+범위를 벗어나면 `400`, 요청 형식이 잘못되면 `422`를 반환합니다.
+응답은 해당 시간대 하나만 포함하며 별도의 장소명 입력은 받지 않습니다.
+
 자동 예측은 최신 캐시가 없을 때 TourAPI와 기상청 단기예보 API를 조회합니다.
 외부 API 갱신에 실패하면 이전 캐시, 저장소의 기본 CSV 순서로 대체합니다.
 캐시는 `data/cache/`에 저장되며 3시간 동안 재사용됩니다. 최신 캐시가 있어도

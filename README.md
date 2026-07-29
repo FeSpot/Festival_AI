@@ -142,6 +142,21 @@ http://127.0.0.1:8000/docs
 KAKAO_REST_API_KEY=발급받은_REST_API_키
 ```
 
+백엔드가 특정 날짜와 시간대의 축제장 및 주변 1km 혼잡도를 조회하려면
+`POST /predict/time`을 사용합니다.
+
+```json
+{
+  "festival_id": "busan_sea_festival",
+  "date": "2026-08-07",
+  "time": "19:00"
+}
+```
+
+`time`은 시간 단위 모델에 맞춰 `HH:00` 형식으로 요청해야 합니다.
+응답에는 해당 시간의 축제 혼잡도, 주변 장소별 혼잡도, 음식점·카페·
+주차장 카테고리별 혼잡도가 포함됩니다.
+
 ## 주의
 
 `data/processed/historical_training_data.csv`는 공공데이터포털 부산교통공사 시간대별 승하차인원을 축제별 주변 역 기준으로 변환한 학습 데이터입니다.
