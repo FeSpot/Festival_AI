@@ -147,3 +147,65 @@ def test_predict_time_rejects_non_hourly_time(monkeypatch):
     )
 
     assert response.status_code == 422
+
+
+def test_predict_date_returns_recommendation_and_hourly_congestion(monkeypatch):
+    _mock_live_input(monkeypatch)
+
+    response = TestClient(app).post(
+        "/predict/date",
+        json={
+            "festival_name": "부산바다축제",
+            "date": "2026-08-07",
+        },
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["festival_id"] == "busan_sea_festival"
+    assert result["festival_name"] == "부산바다축제"
+    assert result["date"] == "2026-08-07"
+    assert result["recommended_arrival"]["time"]
+    assert result["recommended_arrival"]["time_range"]
+    assert 0 <= result["recommended_arrival"]["expected_congestion"]["score"] <= 100
+    assert [slot["time"] for slot in result["hourly_congestion"]] == [
+        "18:00~19:00",
+        "19:00~20:00",
+        "20:00~21:00",
+    ]
+    for slot in result["hourly_congestion"]:
+        assert 0 <= slot["festival_congestion"]["score"] <= 100
+        assert set(slot["nearby_1km_category_congestion"]) == {
+            "restaurants",
+            "cafes",
+            "parking_lots",
+        }
+        for category in slot["nearby_1km_category_congestion"].values():
+            assert "places" not in category
+    assert result["data_metadata"] == METADATA
+
+
+def test_predict_date_rejects_unsupported_festival_name():
+    response = TestClient(app).post(
+        "/predict/date",
+        json={
+            "festival_name": "지원하지 않는 축제",
+            "date": "2026-08-07",
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_predict_date_returns_400_outside_festival_period(monkeypatch):
+    _mock_live_input(monkeypatch)
+
+    response = TestClient(app).post(
+        "/predict/date",
+        json={
+            "festival_name": "부산바다축제",
+            "date": "2026-08-08",
+        },
+    )
+
+    assert response.status_code == 400

@@ -242,6 +242,32 @@ class TimePredictionRequest(BaseModel):
         return f"{hour:02d}:00"
 
 
+class DatePredictionRequest(BaseModel):
+    festival_name: str = Field(json_schema_extra={"example": "부산바다축제"})
+    date: str = Field(json_schema_extra={"example": "2026-08-07"})
+    force_refresh: bool = Field(
+        default=False,
+        description="최신 외부 데이터를 다시 조회할지 여부입니다.",
+    )
+
+    @field_validator("festival_name")
+    @classmethod
+    def validate_festival_name(cls, value: str) -> str:
+        normalized = value.strip()
+        if normalized not in SUPPORTED_FESTIVALS.values():
+            supported_names = ", ".join(SUPPORTED_FESTIVALS.values())
+            raise ValueError(
+                f"지원하지 않는 축제 이름입니다: {normalized}. "
+                f"지원 축제: {supported_names}"
+            )
+        return normalized
+
+    @field_validator("date")
+    @classmethod
+    def validate_date(cls, value: str) -> str:
+        return parse_festival_date(value, "date").strftime("%Y-%m-%d")
+
+
 @app.get("/")
 def root() -> dict:
     return {"message": "Festival Congestion AI 서버가 실행 중입니다."}
@@ -334,5 +360,87 @@ def predict_at_time(request: TimePredictionRequest) -> dict:
         "nearby_1km_category_congestion": (
             requested_slot["nearby_1km_category_congestion"]
         ),
+        "data_metadata": metadata,
+    }
+
+
+@app.post("/predict/date")
+def predict_at_date(request: DatePredictionRequest) -> dict:
+    festival_id = next(
+        festival_id
+        for festival_id, festival_name in SUPPORTED_FESTIVALS.items()
+        if festival_name == request.festival_name
+    )
+    festival, nearby_places, metadata = build_live_prediction_input(
+        festival_id,
+        force_refresh=request.force_refresh,
+    )
+    festival = normalize_festival_period(festival)
+
+    requested_date = parse_festival_date(request.date, "date")
+    period_start = parse_festival_date(festival["start_date"], "start_date")
+    period_end = parse_festival_date(festival["end_date"], "end_date")
+    if not period_start.date() <= requested_date.date() <= period_end.date():
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"요청 날짜가 축제 기간을 벗어났습니다: "
+                f"{festival['start_date']} ~ {festival['end_date']}"
+            ),
+        )
+
+    prediction = predict_festival_and_nearby(festival, nearby_places)
+    recommendation = next(
+        (
+            item
+            for item in prediction["arrival_recommendations"]
+            if item["date"] == request.date
+        ),
+        None,
+    )
+    hourly_slots = [
+        slot
+        for slot in prediction["predictions"]
+        if slot["date"] == request.date
+    ]
+    if recommendation is None or not hourly_slots:
+        raise HTTPException(
+            status_code=400,
+            detail="요청한 날짜의 추천 시간과 혼잡도를 생성할 수 없습니다.",
+        )
+
+    hourly_congestion = []
+    for slot in hourly_slots:
+        category_summary = {
+            key: {
+                "category": value["category"],
+                "place_count": value["place_count"],
+                "average_score": value["average_score"],
+                "level": value["level"],
+            }
+            for key, value in slot[
+                "nearby_1km_category_congestion"
+            ].items()
+        }
+        hourly_congestion.append(
+            {
+                "time": slot["time"],
+                "festival_congestion": slot["festival_congestion"],
+                "nearby_1km_category_congestion": category_summary,
+            }
+        )
+
+    return {
+        "festival_id": festival_id,
+        "festival_name": prediction["festival_name"],
+        "date": request.date,
+        "recommended_arrival": {
+            "time": recommendation["recommended_arrival_time"],
+            "time_range": recommendation["recommended_arrival_window"],
+            "main_event_time": recommendation["main_event_time"],
+            "expected_congestion": recommendation["expected_congestion"],
+            "reason": recommendation["reason"],
+        },
+        "hourly_congestion": hourly_congestion,
         "data_metadata": metadata,
     }

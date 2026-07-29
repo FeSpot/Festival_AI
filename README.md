@@ -157,6 +157,19 @@ KAKAO_REST_API_KEY=발급받은_REST_API_키
 응답에는 해당 시간의 축제 혼잡도, 주변 장소별 혼잡도, 음식점·카페·
 주차장 카테고리별 혼잡도가 포함됩니다.
 
+축제 이름과 날짜만 보내 추천 도착 시간과 하루 전체 시간대별 혼잡도를
+조회하려면 `POST /predict/date`를 사용합니다.
+
+```json
+{
+  "festival_name": "부산바다축제",
+  "date": "2026-08-07"
+}
+```
+
+응답에는 해당 날짜의 `recommended_arrival`과 운영 시간 전체의
+`hourly_congestion`이 포함됩니다.
+
 ## 주의
 
 `data/processed/historical_training_data.csv`는 공공데이터포털 부산교통공사 시간대별 승하차인원을 축제별 주변 역 기준으로 변환한 학습 데이터입니다.
