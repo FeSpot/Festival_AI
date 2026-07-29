@@ -356,6 +356,7 @@ def predict_at_time(request: TimePredictionRequest) -> dict:
         "time": request.time,
         "time_range": requested_slot["time"],
         "festival_congestion": requested_slot["festival_congestion"],
+        "nearby_1km_summary": requested_slot["nearby_1km_summary"],
         "nearby_1km_congestion": requested_slot["nearby_1km_congestion"],
         "nearby_1km_category_congestion": (
             requested_slot["nearby_1km_category_congestion"]
@@ -409,26 +410,13 @@ def predict_at_date(request: DatePredictionRequest) -> dict:
             detail="요청한 날짜의 추천 시간과 혼잡도를 생성할 수 없습니다.",
         )
 
-    hourly_congestion = []
-    for slot in hourly_slots:
-        category_summary = {
-            key: {
-                "category": value["category"],
-                "place_count": value["place_count"],
-                "average_score": value["average_score"],
-                "level": value["level"],
-            }
-            for key, value in slot[
-                "nearby_1km_category_congestion"
-            ].items()
+    hourly_congestion = [
+        {
+            "time": slot["time"],
+            "festival_congestion": slot["festival_congestion"],
         }
-        hourly_congestion.append(
-            {
-                "time": slot["time"],
-                "festival_congestion": slot["festival_congestion"],
-                "nearby_1km_category_congestion": category_summary,
-            }
-        )
+        for slot in hourly_slots
+    ]
 
     return {
         "festival_id": festival_id,

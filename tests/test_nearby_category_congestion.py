@@ -1,4 +1,7 @@
-from src.predict import build_nearby_category_congestion
+from src.predict import (
+    build_nearby_category_congestion,
+    build_nearby_congestion_summary,
+)
 
 
 def _place(name, category, score, level="보통"):
@@ -62,3 +65,30 @@ def test_accepts_kakao_category_codes_and_english_aliases():
     assert result["restaurants"]["place_count"] == 1
     assert result["cafes"]["place_count"] == 1
     assert result["parking_lots"]["place_count"] == 1
+
+
+def test_nearby_summary_uses_all_places():
+    items = [
+        _place("식당", "음식", 20, "여유"),
+        _place("카페", "카페", 40),
+        _place("주차장", "주차", 60),
+        _place("관광지", "관광", 80, "혼잡"),
+    ]
+
+    result = build_nearby_congestion_summary(items)
+
+    assert result == {
+        "radius_m": 1000,
+        "place_count": 4,
+        "average_score": 50.0,
+        "level": "보통",
+    }
+
+
+def test_nearby_summary_returns_information_missing_when_empty():
+    assert build_nearby_congestion_summary([]) == {
+        "radius_m": 1000,
+        "place_count": 0,
+        "average_score": None,
+        "level": "정보 없음",
+    }

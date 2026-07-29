@@ -158,6 +158,12 @@ Invoke-RestMethod `
     "score": 66.7,
     "level": "혼잡"
   },
+  "nearby_1km_summary": {
+    "radius_m": 1000,
+    "place_count": 59,
+    "average_score": 54.3,
+    "level": "보통"
+  },
   "nearby_1km_congestion": [
     {
       "place_name": "다대포 원조해물칼국수",
@@ -242,26 +248,6 @@ Invoke-RestMethod `
       "festival_congestion": {
         "score": 42.5,
         "level": "보통"
-      },
-      "nearby_1km_category_congestion": {
-        "restaurants": {
-          "category": "음식점",
-          "place_count": 15,
-          "average_score": 38.1,
-          "level": "보통"
-        },
-        "cafes": {
-          "category": "카페",
-          "place_count": 15,
-          "average_score": 36.1,
-          "level": "보통"
-        },
-        "parking_lots": {
-          "category": "주차장",
-          "place_count": 15,
-          "average_score": 35.2,
-          "level": "보통"
-        }
       }
     }
   ],
@@ -270,8 +256,8 @@ Invoke-RestMethod `
 ```
 
 `hourly_congestion`에는 해당 날짜의 운영 시간 전체가 시간 순서대로
-반환됩니다. 응답 크기를 줄이기 위해 장소 목록은 반복하지 않고 카테고리별
-장소 수, 평균 점수와 등급만 제공합니다. 지원하지 않는 축제 이름이나 날짜
+반환되며 각 항목에는 축제장 혼잡도만 포함됩니다. 주변 1km 혼잡도는
+`POST /predict/time`에서 조회합니다. 지원하지 않는 축제 이름이나 날짜
 형식은 `422`, 축제 기간 밖 날짜는 `400`을 반환합니다.
 
 자동 예측은 최신 캐시가 없을 때 TourAPI와 기상청 단기예보 API를 조회합니다.

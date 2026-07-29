@@ -148,6 +148,29 @@ def build_nearby_category_congestion(
     return result
 
 
+def build_nearby_congestion_summary(nearby_items: list[dict]) -> dict:
+    """반경 1km 안의 전체 주변 장소 혼잡도를 요약합니다."""
+    if not nearby_items:
+        return {
+            "radius_m": MAX_NEARBY_DISTANCE_M,
+            "place_count": 0,
+            "average_score": None,
+            "level": "정보 없음",
+        }
+
+    average_score = round(
+        sum(float(item["score"]) for item in nearby_items)
+        / len(nearby_items),
+        1,
+    )
+    return {
+        "radius_m": MAX_NEARBY_DISTANCE_M,
+        "place_count": len(nearby_items),
+        "average_score": average_score,
+        "level": congestion_level(average_score),
+    }
+
+
 def _nearby_prediction_item(place: pd.Series) -> dict:
     item = {
         "place_name": place.get("place_name", "주변 장소"),
@@ -287,6 +310,7 @@ def predict_festival_and_nearby(festival: dict, nearby_places: pd.DataFrame) -> 
                 "level": row["congestion_level"],
             },
             "nearby_1km_congestion": [],
+            "nearby_1km_summary": build_nearby_congestion_summary([]),
             "nearby_1km_category_congestion": build_nearby_category_congestion(
                 []
             ),
@@ -303,6 +327,9 @@ def predict_festival_and_nearby(festival: dict, nearby_places: pd.DataFrame) -> 
                 for _, place in subset.iterrows()
             ]
             item["nearby_1km_congestion"] = nearby_items[:20]
+            item["nearby_1km_summary"] = build_nearby_congestion_summary(
+                nearby_items
+            )
             item["nearby_1km_category_congestion"] = (
                 build_nearby_category_congestion(nearby_items)
             )

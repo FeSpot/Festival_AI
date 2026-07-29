@@ -86,6 +86,9 @@ def test_predict_time_returns_festival_and_nearby_congestion(monkeypatch):
     assert result["time"] == "19:00"
     assert result["time_range"] == "19:00~20:00"
     assert 0 <= result["festival_congestion"]["score"] <= 100
+    assert result["nearby_1km_summary"]["radius_m"] == 1000
+    assert result["nearby_1km_summary"]["place_count"] == 3
+    assert 0 <= result["nearby_1km_summary"]["average_score"] <= 100
     assert len(result["nearby_1km_congestion"]) == 3
     assert set(result["nearby_1km_category_congestion"]) == {
         "restaurants",
@@ -174,14 +177,8 @@ def test_predict_date_returns_recommendation_and_hourly_congestion(monkeypatch):
         "20:00~21:00",
     ]
     for slot in result["hourly_congestion"]:
+        assert set(slot) == {"time", "festival_congestion"}
         assert 0 <= slot["festival_congestion"]["score"] <= 100
-        assert set(slot["nearby_1km_category_congestion"]) == {
-            "restaurants",
-            "cafes",
-            "parking_lots",
-        }
-        for category in slot["nearby_1km_category_congestion"].values():
-            assert "places" not in category
     assert result["data_metadata"] == METADATA
 
 
