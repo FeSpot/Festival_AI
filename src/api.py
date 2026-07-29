@@ -43,6 +43,20 @@ class NearbyPlace(BaseModel):
         le=MAX_NEARBY_DISTANCE_M,
         json_schema_extra={"example": 300},
     )
+    map_x: float | None = Field(
+        default=None,
+        ge=-180,
+        le=180,
+        description="장소 경도",
+        json_schema_extra={"example": 129.1585},
+    )
+    map_y: float | None = Field(
+        default=None,
+        ge=-90,
+        le=90,
+        description="장소 위도",
+        json_schema_extra={"example": 35.1631},
+    )
 
 
 class HourlyWeather(BaseModel):

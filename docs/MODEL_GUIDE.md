@@ -189,7 +189,7 @@ Invoke-RestMethod `
 `/predict/auto`는 다음 순서로 입력을 구성합니다.
 
 1. TourAPI에서 지원 축제의 일정·좌표와 주변 1km 장소를 조회합니다.
-2. 네이버 키가 있으면 음식점·카페·편의점·주차장을 검색하고 좌표상 1km 이내 결과를 합칩니다.
+2. 카카오 REST API 키가 있으면 음식점·카페·편의점·주차장을 검색하고 좌표상 1km 이내 결과를 합칩니다.
 3. 기상청 단기예보가 축제 기간을 포함하면 시간별 기온·강수량을 적용합니다.
 4. 조회가 실패하면 이전 캐시를, 캐시도 없으면 `data/raw`의 기본값을 사용합니다.
 5. 응답의 `data_metadata`에 각 값의 출처와 캐시·추정 여부를 표시합니다.
@@ -250,15 +250,30 @@ festival = {
 }
 
 nearby_places = pd.DataFrame([
-    {"place_name": "다대포해수욕장역 주변", "category": "교통", "distance_m": 300},
-    {"place_name": "축제장 입구 상권", "category": "음식점", "distance_m": 180},
+    {
+        "place_name": "다대포해수욕장역 주변",
+        "category": "교통",
+        "distance_m": 300,
+        "map_x": 128.965,
+        "map_y": 35.048,
+    },
+    {
+        "place_name": "축제장 입구 상권",
+        "category": "음식점",
+        "distance_m": 180,
+        "map_x": 128.967,
+        "map_y": 35.047,
+    },
 ])
 
 result = predict_festival_and_nearby(festival, nearby_places)
 print(result)
 ```
 
-반환값에는 날짜·시간별 축제장 점수와 최대 20개의 주변 장소 점수가 포함됩니다. 모델의 원시 예측값은 최종 단계에서 0~100으로 제한하고 소수점 첫째 자리로 반올림합니다.
+반환값에는 축제 위치, 날짜·시간별 축제장 점수와 최대 20개의 주변 장소
+점수가 포함됩니다. 좌표가 있는 주변 장소에는 `longitude`와 `latitude`가
+포함되어 카카오 지도 마커에 사용할 수 있습니다. 모델의 원시 예측값은 최종
+단계에서 0~100으로 제한하고 소수점 첫째 자리로 반올림합니다.
 
 ## 8. 모델 파일에 저장된 내용 확인
 
@@ -293,5 +308,5 @@ print(bundle["evaluation"])
 - 학습과 평가: `src/train_model.py`
 - 모델 로딩과 예측: `src/predict.py`
 - 외부 API 자동 보강과 캐시: `src/live_data.py`
-- 네이버 지역검색과 거리 계산: `src/collect_naver.py`
+- 카카오 Local API 검색과 거리 계산: `src/collect_kakao.py`
 - HTTP API: `src/api.py`

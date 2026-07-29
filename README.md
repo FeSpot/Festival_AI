@@ -35,7 +35,7 @@
 - TourAPI 검색 결과 중 모델이 지원하는 3개 축제만 기준 파일에 저장합니다.
 - 축제별로 주변 1km 장소 데이터를 개별 CSV로 저장해 예측 시 바로 불러올 수 있습니다.
 - `/predict/auto`는 축제 ID만 받아 TourAPI 일정·주변 장소와 기상청 단기예보를 자동 결합합니다.
-- 네이버 지역검색 키가 있으면 음식점·카페·편의점·주차장을 조회하고 좌표상 1km 이내 장소만 예측 입력에 추가합니다.
+- 카카오 REST API 키가 있으면 음식점·카페·편의점·주차장을 조회하고 좌표상 1km 이내 장소만 예측 입력에 추가합니다.
 - 외부 API 실패 시 캐시와 기본값으로 대체하고 결과에 데이터 출처 및 추정 여부를 표시합니다.
 - 예측 결과는 축제장 혼잡도와 주변 장소별 혼잡도를 함께 포함하는 JSON 구조로 반환됩니다.
 
@@ -50,7 +50,7 @@ festival-congestion-ai/
 ├─ src/
 │  ├─ config.py               # 환경변수, 공통 설정
 │  ├─ collect_tourapi.py       # 한국관광공사 OpenAPI 수집 코드
-│  ├─ collect_naver.py          # 네이버 생활 편의 장소 검색과 거리 필터
+│  ├─ collect_kakao.py          # 카카오 생활 편의 장소 검색과 거리 필터
 │  ├─ live_data.py              # 외부 API 자동 보강, 캐시, 대체 처리
 │  ├─ features.py             # 시간대/특징 데이터 생성
 │  ├─ train_model.py           # 모델 학습
@@ -132,13 +132,12 @@ http://127.0.0.1:8000/docs
 `busan_film_festival`입니다. 응답의 `data_metadata`에서 실제 API, 캐시,
 기본값 중 무엇을 사용했는지 확인할 수 있습니다.
 
-네이버 지역검색을 사용하려면 `.env`에 서로 다른 Client ID와 Client Secret을
-입력합니다. 네이버 결과는 API 이용약관을 고려해 파일이나 캐시에 영구
-저장하지 않고 해당 자동 예측 요청에서만 사용합니다.
+카카오 Local API를 사용하려면 카카오 개발자 사이트에서 발급한 REST API 키를
+`.env`에 입력합니다. 카카오에서 받은 장소 좌표는 혼잡도 응답에 위도와
+경도로 포함되어 카카오 지도 마커에 사용할 수 있습니다.
 
 ```env
-NAVER_API_KEY_ID=발급받은_Client_ID
-NAVER_API_KEY=발급받은_Client_Secret
+KAKAO_REST_API_KEY=발급받은_REST_API_키
 ```
 
 ## 주의

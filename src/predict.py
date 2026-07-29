@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 import json
+import math
 
 import joblib
 import pandas as pd
@@ -77,6 +78,14 @@ def predict_dataframe(
     ]
     result["congestion_level"] = result["congestion_score"].apply(congestion_level)
     return result
+
+
+def _optional_coordinate(value: object) -> float | None:
+    try:
+        coordinate = float(value)
+    except (TypeError, ValueError):
+        return None
+    return round(coordinate, 7) if math.isfinite(coordinate) else None
 
 
 def predict_festival_and_nearby(festival: dict, nearby_places: pd.DataFrame) -> dict:
@@ -157,19 +166,27 @@ def predict_festival_and_nearby(festival: dict, nearby_places: pd.DataFrame) -> 
             ]
             subset = subset.sort_values("congestion_score", ascending=False).head(20)
             for _, place in subset.iterrows():
-                item["nearby_1km_congestion"].append(
-                    {
-                        "place_name": place.get("place_name", "주변 장소"),
-                        "category": place.get("place_category", "unknown"),
-                        "distance_m": round(float(place.get("distance_m", 0)), 1),
-                        "score": place["congestion_score"],
-                        "level": place["congestion_level"],
-                    }
-                )
+                nearby_item = {
+                    "place_name": place.get("place_name", "주변 장소"),
+                    "category": place.get("place_category", "unknown"),
+                    "distance_m": round(float(place.get("distance_m", 0)), 1),
+                    "score": place["congestion_score"],
+                    "level": place["congestion_level"],
+                }
+                longitude = _optional_coordinate(place.get("map_x"))
+                latitude = _optional_coordinate(place.get("map_y"))
+                if longitude is not None and latitude is not None:
+                    nearby_item["longitude"] = longitude
+                    nearby_item["latitude"] = latitude
+                item["nearby_1km_congestion"].append(nearby_item)
         predictions.append(item)
 
     return {
         "festival_name": festival["festival_name"],
+        "festival_location": {
+            "longitude": map_x,
+            "latitude": map_y,
+        },
         "start_date": festival["start_date"],
         "end_date": festival["end_date"],
         "days": int(festival["days"]),

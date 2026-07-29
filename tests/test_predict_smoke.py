@@ -30,7 +30,15 @@ def test_predict_smoke_with_trained_festival_demo_input():
         "rain_mm": 0,
     }
     nearby = pd.DataFrame(
-        [{"place_name": "다대포해수욕장역 주변", "category": "교통", "distance_m": 300}]
+        [
+            {
+                "place_name": "다대포해수욕장역 주변",
+                "category": "교통",
+                "distance_m": 300,
+                "map_x": 128.965,
+                "map_y": 35.048,
+            }
+        ]
     )
 
     result = predict_festival_and_nearby(festival, nearby)
@@ -39,3 +47,10 @@ def test_predict_smoke_with_trained_festival_demo_input():
     assert len(result["predictions"]) == 1
     score = result["predictions"][0]["festival_congestion"]["score"]
     assert 0 <= score <= 100
+    assert result["festival_location"] == {
+        "longitude": 128.9666,
+        "latitude": 35.0475,
+    }
+    nearby_result = result["predictions"][0]["nearby_1km_congestion"][0]
+    assert nearby_result["longitude"] == 128.965
+    assert nearby_result["latitude"] == 35.048

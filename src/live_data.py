@@ -13,15 +13,14 @@ import pandas as pd
 import requests
 
 try:
-    from .collect_naver import search_naver_nearby
+    from .collect_kakao import search_kakao_nearby
     from .collect_tourapi import get_location_based_places, keep_supported_festivals, search_festivals
     from .config import (
         CACHE_DIR,
+        KAKAO_REST_API_KEY,
         LIVE_DATA_CACHE_HOURS,
         MAX_NEARBY_DISTANCE_M,
         MAX_NEARBY_PLACES,
-        NAVER_API_KEY,
-        NAVER_API_KEY_ID,
         PUBLIC_DATA_SERVICE_KEY,
         RAW_DIR,
         SUPPORTED_FESTIVALS,
@@ -30,15 +29,14 @@ try:
     from .features import normalize_festival_period
     from .predict import load_nearby_places_for_festival
 except ImportError:
-    from collect_naver import search_naver_nearby
+    from collect_kakao import search_kakao_nearby
     from collect_tourapi import get_location_based_places, keep_supported_festivals, search_festivals
     from config import (
         CACHE_DIR,
+        KAKAO_REST_API_KEY,
         LIVE_DATA_CACHE_HOURS,
         MAX_NEARBY_DISTANCE_M,
         MAX_NEARBY_PLACES,
-        NAVER_API_KEY,
-        NAVER_API_KEY_ID,
         PUBLIC_DATA_SERVICE_KEY,
         RAW_DIR,
         SUPPORTED_FESTIVALS,
@@ -63,6 +61,13 @@ TOURAPI_CATEGORY_NAMES = {
     "38": "쇼핑",
     "39": "음식",
 }
+NEARBY_PLACE_COLUMNS = [
+    "place_name",
+    "category",
+    "distance_m",
+    "map_x",
+    "map_y",
+]
 
 
 def _cache_path(festival_id: str, kind: str) -> Path:
@@ -221,7 +226,7 @@ def get_live_festival(
 
 def _normalize_nearby_places(places: pd.DataFrame) -> pd.DataFrame:
     if places.empty:
-        return pd.DataFrame(columns=["place_name", "category", "distance_m"])
+        return pd.DataFrame(columns=NEARBY_PLACE_COLUMNS)
     result = places.copy()
     result["distance_m"] = pd.to_numeric(result["distance_m"], errors="coerce")
     result = result[result["distance_m"].between(0, MAX_NEARBY_DISTANCE_M)]
@@ -232,7 +237,11 @@ def _normalize_nearby_places(places: pd.DataFrame) -> pd.DataFrame:
         .map(lambda value: TOURAPI_CATEGORY_NAMES.get(value, value))
     )
     result["place_name"] = result["place_name"].fillna("주변 장소").astype(str)
-    return result[["place_name", "category", "distance_m"]].head(MAX_NEARBY_PLACES)
+    for coordinate in ("map_x", "map_y"):
+        if coordinate not in result:
+            result[coordinate] = pd.NA
+        result[coordinate] = pd.to_numeric(result[coordinate], errors="coerce")
+    return result[NEARBY_PLACE_COLUMNS].head(MAX_NEARBY_PLACES)
 
 
 def get_live_nearby_places(
@@ -284,43 +293,42 @@ def get_live_nearby_places(
     )
 
 
-def get_naver_nearby_places(
+def get_kakao_nearby_places(
     festival: dict[str, Any],
     *,
     now: datetime | None = None,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
-    """네이버 결과는 약관상 영구 저장하지 않고 요청 시에만 사용합니다."""
+    """카카오 Local API에서 축제장 주변 장소를 조회합니다."""
     now = now or datetime.now()
-    if not NAVER_API_KEY_ID or not NAVER_API_KEY:
-        return pd.DataFrame(columns=["place_name", "category", "distance_m"]), _metadata(
-            "naver_not_configured",
-            note="네이버 Client ID 또는 Client Secret이 설정되지 않았습니다.",
+    if not KAKAO_REST_API_KEY:
+        return pd.DataFrame(columns=NEARBY_PLACE_COLUMNS), _metadata(
+            "kakao_not_configured",
+            note="카카오 REST API 키가 설정되지 않았습니다.",
         )
     try:
-        places = search_naver_nearby(festival)
+        places = search_kakao_nearby(festival)
         return _normalize_nearby_places(places), _metadata(
-            "naver_local_search",
+            "kakao_local_search",
             fetched_at=now.isoformat(),
-            note="네이버 결과는 저장하지 않고 이번 예측에만 사용했습니다.",
         )
     except requests.HTTPError as exc:
         status_code = getattr(exc.response, "status_code", None)
         status_text = f" HTTP {status_code}" if status_code else ""
-        return pd.DataFrame(columns=["place_name", "category", "distance_m"]), _metadata(
-            "naver_unavailable",
-            note=f"네이버 지역검색 인증 또는 요청에 실패했습니다.{status_text}",
+        return pd.DataFrame(columns=NEARBY_PLACE_COLUMNS), _metadata(
+            "kakao_unavailable",
+            note=f"카카오 Local API 인증 또는 요청에 실패했습니다.{status_text}",
         )
     except (RuntimeError, ValueError, requests.RequestException):
-        return pd.DataFrame(columns=["place_name", "category", "distance_m"]), _metadata(
-            "naver_unavailable",
-            note="네이버 지역검색 조회에 실패해 다른 장소 데이터만 사용했습니다.",
+        return pd.DataFrame(columns=NEARBY_PLACE_COLUMNS), _metadata(
+            "kakao_unavailable",
+            note="카카오 장소 조회에 실패해 다른 장소 데이터만 사용했습니다.",
         )
 
 
 def _merge_nearby_places(*frames: pd.DataFrame) -> pd.DataFrame:
     available = [frame for frame in frames if not frame.empty]
     if not available:
-        return pd.DataFrame(columns=["place_name", "category", "distance_m"])
+        return pd.DataFrame(columns=NEARBY_PLACE_COLUMNS)
     result = pd.concat(available, ignore_index=True)
     result["_dedupe_name"] = (
         result["place_name"].astype(str).str.replace(r"\s+", "", regex=True).str.lower()
@@ -542,8 +550,8 @@ def build_live_prediction_input(
         now=now,
         force_refresh=force_refresh,
     )
-    naver_nearby, naver_meta = get_naver_nearby_places(festival, now=now)
-    nearby = _merge_nearby_places(nearby, naver_nearby)
+    kakao_nearby, kakao_meta = get_kakao_nearby_places(festival, now=now)
+    nearby = _merge_nearby_places(nearby, kakao_nearby)
     weather, weather_meta = get_live_weather(
         festival_id,
         festival,
@@ -555,13 +563,13 @@ def build_live_prediction_input(
     metadata = {
         "festival": festival_meta,
         "nearby_places": {
-            "source": "tourapi_and_naver",
+            "source": "tourapi_and_kakao",
             "is_cached": bool(nearby_meta.get("is_cached")),
             "is_estimated": False,
             "count": len(nearby),
             "sources": {
                 "tourapi_or_local": nearby_meta,
-                "naver": naver_meta,
+                "kakao": kakao_meta,
             },
         },
         "weather": weather_meta,

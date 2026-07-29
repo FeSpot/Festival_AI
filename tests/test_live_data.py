@@ -76,8 +76,7 @@ def test_live_builder_uses_local_fallback_and_marks_estimates(
     monkeypatch.setattr(live_data, "CACHE_DIR", tmp_path)
     monkeypatch.setattr(live_data, "TOUR_API_KEY", "")
     monkeypatch.setattr(live_data, "PUBLIC_DATA_SERVICE_KEY", "")
-    monkeypatch.setattr(live_data, "NAVER_API_KEY_ID", "")
-    monkeypatch.setattr(live_data, "NAVER_API_KEY", "")
+    monkeypatch.setattr(live_data, "KAKAO_REST_API_KEY", "")
     monkeypatch.setattr(live_data, "load_local_festival", lambda _: dict(FESTIVAL))
     monkeypatch.setattr(
         live_data,
@@ -100,8 +99,8 @@ def test_live_builder_uses_local_fallback_and_marks_estimates(
         == "local_csv"
     )
     assert (
-        metadata["nearby_places"]["sources"]["naver"]["source"]
-        == "naver_not_configured"
+        metadata["nearby_places"]["sources"]["kakao"]["source"]
+        == "kakao_not_configured"
     )
     assert metadata["weather"]["source"] == "festival_default"
     assert metadata["weather"]["is_estimated"] is True
@@ -139,14 +138,27 @@ def test_merge_nearby_places_deduplicates_and_keeps_closest():
     tourapi = pd.DataFrame(
         [{"place_name": "센텀 카페", "category": "음식", "distance_m": 300}]
     )
-    naver = pd.DataFrame(
+    kakao = pd.DataFrame(
         [
-            {"place_name": "센텀카페", "category": "카페", "distance_m": 120},
-            {"place_name": "센텀 편의점", "category": "편의점", "distance_m": 80},
+            {
+                "place_name": "센텀카페",
+                "category": "카페",
+                "distance_m": 120,
+                "map_x": 129.1,
+                "map_y": 35.1,
+            },
+            {
+                "place_name": "센텀 편의점",
+                "category": "편의점",
+                "distance_m": 80,
+                "map_x": 129.2,
+                "map_y": 35.2,
+            },
         ]
     )
 
-    result = live_data._merge_nearby_places(tourapi, naver)
+    result = live_data._merge_nearby_places(tourapi, kakao)
 
     assert list(result["place_name"]) == ["센텀 편의점", "센텀카페"]
     assert list(result["distance_m"]) == [80, 120]
+    assert list(result["map_x"]) == [129.2, 129.1]

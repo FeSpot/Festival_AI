@@ -50,8 +50,7 @@ PUBLIC_DATA_SERVICE_KEY = (
 )
 MOBILE_APP = os.getenv("MOBILE_APP", "FestivalCongestionAI")
 MOBILE_OS = os.getenv("MOBILE_OS", "ETC")
-NAVER_API_KEY_ID = os.getenv("NAVER_API_KEY_ID", "")
-NAVER_API_KEY = os.getenv("NAVER_API_KEY", "")
+KAKAO_REST_API_KEY = os.getenv("KAKAO_REST_API_KEY", "")
 
 # 혼잡도 등급 기준
 CONGESTION_LEVELS = [
