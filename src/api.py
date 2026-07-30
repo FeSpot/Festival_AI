@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Literal
 
 import pandas as pd
@@ -364,6 +365,14 @@ def _route_place_payload(place: dict) -> dict:
     }
 
 
+def _route_score(place: dict) -> float | None:
+    try:
+        score = float(place.get("score"))
+    except (TypeError, ValueError):
+        return None
+    return score if math.isfinite(score) else None
+
+
 def _build_recommended_route(
     selection: VisitPlanSelection,
     candidates: list[dict],
@@ -386,10 +395,11 @@ def _build_recommended_route(
                 item.get("category"),
                 settings["aliases"],
             )
+            and _route_score(item) is not None
         ]
         matched.sort(
             key=lambda item: (
-                float(item.get("score", 100)),
+                _route_score(item),
                 float(item.get("distance_m", MAX_NEARBY_DISTANCE_M)),
             )
         )

@@ -11,12 +11,19 @@ import pandas as pd
 
 try:
     from .config import (
+        AREA_PROXY_UNSUPPORTED_NUMERIC_FEATURES,
+        CURRENT_FESTIVAL_AREA_NAMES,
+        FOOD_CAFE_CATEGORY_ALIASES,
+        FOOD_CAFE_MODEL_CATEGORY,
         MAX_FESTIVAL_DAYS,
         MAX_NEARBY_DISTANCE_M,
         MAX_NEARBY_PLACES,
         MAX_WEATHER_ITEMS,
         MODEL_PATH,
+        MODEL_SCHEMA_VERSION,
+        PARKING_CATEGORY_ALIASES,
         RAW_DIR,
+        TRANSPORT_MODEL_CATEGORY,
         validate_supported_festival,
     )
     from .features import (
@@ -27,12 +34,19 @@ try:
     )
 except ImportError:
     from config import (
+        AREA_PROXY_UNSUPPORTED_NUMERIC_FEATURES,
+        CURRENT_FESTIVAL_AREA_NAMES,
+        FOOD_CAFE_CATEGORY_ALIASES,
+        FOOD_CAFE_MODEL_CATEGORY,
         MAX_FESTIVAL_DAYS,
         MAX_NEARBY_DISTANCE_M,
         MAX_NEARBY_PLACES,
         MAX_WEATHER_ITEMS,
         MODEL_PATH,
+        MODEL_SCHEMA_VERSION,
+        PARKING_CATEGORY_ALIASES,
         RAW_DIR,
+        TRANSPORT_MODEL_CATEGORY,
         validate_supported_festival,
     )
     from features import (
@@ -49,7 +63,24 @@ def load_model() -> dict:
         raise FileNotFoundError(
             "학습된 모델이 없습니다. 먼저 `python -m src.train_model`을 실행하세요."
         )
-    return joblib.load(MODEL_PATH)
+    bundle = joblib.load(MODEL_PATH)
+    schema_version = bundle.get("schema_version")
+    if schema_version != MODEL_SCHEMA_VERSION:
+        raise ValueError(
+            "저장 모델 형식이 현재 코드와 맞지 않습니다. "
+            "`python -m src.train_model`로 모델을 다시 학습하세요."
+        )
+    return bundle
+
+
+def _bounded_congestion_score(value: object) -> float | None:
+    try:
+        score = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(score):
+        return None
+    return max(0.0, min(100.0, round(score, 1)))
 
 
 def predict_dataframe(
@@ -69,17 +100,132 @@ def predict_dataframe(
         if col not in prediction_input.columns:
             prediction_input[col] = "unknown"
 
-    scores = pipeline.predict(
-        prediction_input[numeric_features + categorical_features]
+    model_input = prediction_input.copy()
+    normalized_category = (
+        model_input["place_category"]
+        .fillna("")
+        .astype(str)
+        .str.strip()
+        .str.lower()
     )
+    food_cafe_mask = normalized_category.map(
+        lambda value: any(
+            alias in value for alias in FOOD_CAFE_CATEGORY_ALIASES
+        )
+    )
+    parking_mask = normalized_category.map(
+        lambda value: any(
+            alias in value for alias in PARKING_CATEGORY_ALIASES
+        )
+    )
+    model_input.loc[
+        food_cafe_mask,
+        "place_category",
+    ] = FOOD_CAFE_MODEL_CATEGORY
+    model_input.loc[
+        parking_mask,
+        "place_category",
+    ] = TRANSPORT_MODEL_CATEGORY
+    for column in AREA_PROXY_UNSUPPORTED_NUMERIC_FEATURES:
+        if column in model_input.columns:
+            model_input.loc[food_cafe_mask, column] = pd.NA
+
     result = prediction_input
-    result["congestion_score"] = [
-        max(0, min(100, round(float(score), 1))) for score in scores
-    ]
-    result["congestion_level"] = result["congestion_score"].apply(congestion_level)
-    result["congestion_measurement_type"] = "predicted"
-    result["congestion_source"] = "festival_congestion_model"
-    result["congestion_confidence"] = "low"
+    result["congestion_score"] = float("nan")
+    result["congestion_level"] = "정보 없음"
+    result["congestion_measurement_type"] = "unavailable"
+    result["congestion_source"] = "no_supported_congestion_data"
+    result["congestion_confidence"] = "none"
+    result.loc[
+        food_cafe_mask,
+        "congestion_source",
+    ] = "area_activity_profile_unavailable"
+    result.loc[
+        parking_mask,
+        "congestion_source",
+    ] = "fresh_live_parking_required"
+
+    tree_mask = ~food_cafe_mask
+    if tree_mask.any():
+        scores = pipeline.predict(
+            model_input.loc[
+                tree_mask,
+                numeric_features + categorical_features,
+            ]
+        )
+        for index, raw_score in zip(
+            result.index[tree_mask],
+            scores,
+            strict=True,
+        ):
+            score = _bounded_congestion_score(raw_score)
+            if score is None:
+                continue
+            result.at[index, "congestion_score"] = score
+            result.at[index, "congestion_level"] = congestion_level(score)
+            result.at[
+                index,
+                "congestion_measurement_type",
+            ] = "predicted"
+            result.at[
+                index,
+                "congestion_source",
+            ] = "festival_congestion_model"
+            result.at[index, "congestion_confidence"] = "low"
+    predicted_parking = parking_mask & result["congestion_score"].notna()
+    result.loc[
+        predicted_parking,
+        "congestion_measurement_type",
+    ] = "proxy"
+    result.loc[
+        predicted_parking,
+        "congestion_source",
+    ] = "transport_access_proxy"
+
+    area_profile = model_bundle.get("food_cafe_area_profile", {})
+    area_names = model_bundle.get(
+        "food_cafe_area_names",
+        CURRENT_FESTIVAL_AREA_NAMES,
+    )
+    if (
+        model_bundle.get("food_cafe_prediction_method")
+        == "festival_hour_historical_profile"
+        and isinstance(area_profile, dict)
+        and isinstance(area_names, dict)
+        and food_cafe_mask.any()
+    ):
+        for index in result.index[food_cafe_mask]:
+            festival_id = str(result.at[index, "festival_id"])
+            source_area_name = area_names.get(festival_id)
+            festival_profile = area_profile.get(
+                festival_id,
+                {},
+            )
+            if not isinstance(festival_profile, dict) or not source_area_name:
+                continue
+            area_hour_profile = festival_profile.get(
+                source_area_name,
+                {},
+            )
+            if not isinstance(area_hour_profile, dict):
+                continue
+            hour = int(result.at[index, "hour"])
+            profile_score = area_hour_profile.get(
+                hour,
+                area_hour_profile.get(str(hour)),
+            )
+            if profile_score is None:
+                continue
+            score = _bounded_congestion_score(profile_score)
+            if score is None:
+                continue
+            result.at[index, "congestion_score"] = score
+            result.at[index, "congestion_level"] = congestion_level(score)
+            result.at[index, "congestion_measurement_type"] = "predicted"
+            result.at[index, "congestion_source"] = (
+                "busan_area_activity_profile"
+            )
+            result.at[index, "congestion_confidence"] = "low"
 
     if {
         "live_congestion_score",
@@ -105,7 +251,10 @@ def predict_dataframe(
             & result["date"].astype(str).eq(live_time.dt.strftime("%Y-%m-%d"))
             & pd.to_numeric(result["hour"], errors="coerce").eq(live_time.dt.hour)
         )
-        use_live = live_score.notna() & live_is_fresh & same_slot
+        live_score_is_finite = live_score.map(
+            lambda value: pd.notna(value) and math.isfinite(float(value))
+        )
+        use_live = live_score_is_finite & live_is_fresh & same_slot
 
         result.loc[use_live, "congestion_score"] = (
             live_score.loc[use_live].clip(0, 100).round(1)
@@ -173,14 +322,26 @@ def build_nearby_category_congestion(
                 settings["aliases"],
             )
         ]
+        scored = [
+            (item, _bounded_congestion_score(item.get("score")))
+            for item in matched
+        ]
+        scored = [
+            (item, score)
+            for item, score in scored
+            if score is not None
+        ]
         matched = sorted(
             matched,
-            key=lambda item: float(item["score"]),
+            key=lambda item: (
+                _bounded_congestion_score(item.get("score")) is not None,
+                _bounded_congestion_score(item.get("score")) or -1.0,
+            ),
             reverse=True,
         )
-        if matched:
+        if scored:
             average_score = round(
-                sum(float(item["score"]) for item in matched) / len(matched),
+                sum(score for _, score in scored) / len(scored),
                 1,
             )
             level = congestion_level(average_score)
@@ -212,11 +373,20 @@ def build_nearby_congestion_summary(nearby_items: list[dict]) -> dict:
             "level": "정보 없음",
         }
 
-    average_score = round(
-        sum(float(item["score"]) for item in nearby_items)
-        / len(nearby_items),
-        1,
-    )
+    scores = [
+        score
+        for item in nearby_items
+        if (score := _bounded_congestion_score(item.get("score")))
+        is not None
+    ]
+    if not scores:
+        return {
+            "radius_m": MAX_NEARBY_DISTANCE_M,
+            "place_count": len(nearby_items),
+            "average_score": None,
+            "level": "정보 없음",
+        }
+    average_score = round(sum(scores) / len(scores), 1)
     return {
         "radius_m": MAX_NEARBY_DISTANCE_M,
         "place_count": len(nearby_items),
@@ -226,12 +396,17 @@ def build_nearby_congestion_summary(nearby_items: list[dict]) -> dict:
 
 
 def _nearby_prediction_item(place: pd.Series) -> dict:
+    score = _bounded_congestion_score(place.get("congestion_score"))
     item = {
         "place_name": place.get("place_name", "주변 장소"),
         "category": place.get("place_category", "unknown"),
         "distance_m": round(float(place.get("distance_m", 0)), 1),
-        "score": place["congestion_score"],
-        "level": place["congestion_level"],
+        "score": score,
+        "level": (
+            place["congestion_level"]
+            if score is not None
+            else "정보 없음"
+        ),
         "measurement_type": place.get(
             "congestion_measurement_type",
             "predicted",

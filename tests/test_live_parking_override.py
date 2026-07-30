@@ -51,7 +51,7 @@ def test_fresh_live_parking_overrides_model_for_same_hour():
     assert result.iloc[0]["congestion_confidence"] == "high"
 
 
-def test_stale_live_parking_keeps_model_prediction():
+def test_stale_live_parking_uses_transport_access_proxy():
     result = predict_dataframe(
         pd.DataFrame([_row(live_is_fresh=False)]),
         _bundle(),
@@ -59,17 +59,20 @@ def test_stale_live_parking_keeps_model_prediction():
 
     assert result.iloc[0]["congestion_score"] == 80
     assert result.iloc[0]["congestion_level"] == "혼잡"
-    assert result.iloc[0]["congestion_measurement_type"] == "predicted"
+    assert result.iloc[0]["congestion_measurement_type"] == "proxy"
+    assert result.iloc[0]["congestion_source"] == "transport_access_proxy"
 
 
-def test_live_parking_for_different_hour_keeps_model_prediction():
+def test_live_parking_for_different_hour_uses_transport_access_proxy():
     result = predict_dataframe(
         pd.DataFrame([_row(hour=18)]),
         _bundle(),
     )
 
     assert result.iloc[0]["congestion_score"] == 80
-    assert result.iloc[0]["congestion_measurement_type"] == "predicted"
+    assert result.iloc[0]["congestion_level"] == "혼잡"
+    assert result.iloc[0]["congestion_measurement_type"] == "proxy"
+    assert result.iloc[0]["congestion_source"] == "transport_access_proxy"
 
 
 def test_nearby_item_exposes_live_parking_capacity_and_source():

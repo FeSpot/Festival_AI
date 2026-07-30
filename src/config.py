@@ -11,11 +11,17 @@ PROCESSED_DIR = DATA_DIR / "processed"
 CACHE_DIR = DATA_DIR / "cache"
 MODEL_DIR = BASE_DIR / "models"
 MODEL_PATH = MODEL_DIR / "congestion_model.joblib"
+MODEL_SCHEMA_VERSION = 2
 
 SUPPORTED_FESTIVALS = {
     "busan_sea_festival": "부산바다축제",
     "busan_rock_festival": "부산국제록페스티벌",
     "busan_film_festival": "부산국제영화제",
+}
+CURRENT_FESTIVAL_AREA_NAMES = {
+    "busan_sea_festival": "사하구 다대1동",
+    "busan_rock_festival": "사상구 삼락동",
+    "busan_film_festival": "해운대구 우2동",
 }
 
 MAX_FESTIVAL_DAYS = 14
@@ -23,6 +29,40 @@ MAX_NEARBY_PLACES = 1000
 MAX_WEATHER_ITEMS = MAX_FESTIVAL_DAYS * 24
 MAX_NEARBY_DISTANCE_M = 1000
 LIVE_DATA_CACHE_HOURS = 3
+
+# 음식점과 카페는 공개된 매장별 혼잡 정답이 없어 같은 행정동 지역
+# 활동량 모델을 사용합니다. 아래 특성은 월·시간 평균 원천에서 관측되지
+# 않으므로 학습과 예측 양쪽에서 결측으로 처리합니다.
+FOOD_CAFE_MODEL_CATEGORY = "음식·카페"
+FOOD_CAFE_CATEGORY_ALIASES = (
+    "음식",
+    "음식점",
+    "카페",
+    "restaurant",
+    "fd6",
+    "cafe",
+    "ce7",
+)
+PARKING_CATEGORY_ALIASES = (
+    "주차",
+    "주차장",
+    "parking",
+    "pk6",
+)
+TRANSPORT_MODEL_CATEGORY = "교통"
+AREA_PROXY_UNSUPPORTED_NUMERIC_FEATURES = (
+    "festival_day",
+    "day_of_week",
+    "is_weekend",
+    "is_opening_time",
+    "is_closing_time",
+    "is_main_event_time",
+    "temperature",
+    "rain_mm",
+    "is_rain",
+    "expected_total_visitors",
+    "distance_m",
+)
 
 
 def validate_supported_festival(festival_id: str, festival_name: str) -> None:

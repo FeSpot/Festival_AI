@@ -1,0 +1,95 @@
+{
+  "evaluation": {
+    "strategy": "latest_year_holdout",
+    "training_years": [
+      2022,
+      2023,
+      2024
+    ],
+    "evaluation_year": 2025,
+    "training_rows": 3936,
+    "evaluation_rows": 928,
+    "mae": 3.134872047107199,
+    "r2": 0.9092553461070149,
+    "macro_mae": 2.8990586885318756,
+    "macro_r2": 0.9057601500374316,
+    "by_place_category": {
+      "festival_site": {
+        "status": "evaluated",
+        "training_rows": 880,
+        "total_rows": 1136,
+        "label_types": [
+          "mobility_proxy"
+        ],
+        "evaluation_rows": 256,
+        "mae": 3.6985777315657336,
+        "r2": 0.8540426220854384
+      },
+      "교통": {
+        "status": "evaluated",
+        "training_rows": 2960,
+        "total_rows": 3584,
+        "label_types": [
+          "mobility_proxy"
+        ],
+        "evaluation_rows": 624,
+        "mae": 2.9902650006965596,
+        "r2": 0.876819864011706
+      },
+      "음식·카페": {
+        "status": "evaluated",
+        "training_rows": 96,
+        "total_rows": 144,
+        "label_types": [
+          "area_activity_proxy"
+        ],
+        "evaluation_rows": 48,
+        "mae": 2.008333333333334,
+        "r2": 0.9864179640151506
+      },
+      "주차": {
+        "status": "no_historical_labels",
+        "training_rows": 0,
+        "total_rows": 0,
+        "label_types": [],
+        "evaluation_rows": 0,
+        "mae": null,
+        "r2": null
+      }
+    },
+    "extra_trees": {
+      "training_rows": 3840,
+      "evaluation_rows": 880,
+      "mae": 3.196319613313047,
+      "r2": 0.9012539529904656,
+      "category_weighting": "balanced_total_weight",
+      "excluded_label_types": [
+        "area_activity_proxy"
+      ]
+    },
+    "food_cafe_area_profile": {
+      "status": "evaluated",
+      "method": "festival_hour_historical_profile",
+      "training_rows": 96,
+      "evaluation_rows": 48,
+      "mae": 2.008333333333334,
+      "r2": 0.9864179640151506,
+      "hour_only_baseline": {
+        "evaluation_rows": 48,
+        "mae": 19.275347222222223,
+        "r2": 0.19916476094603697
+      },
+      "mae_improvement_over_hour_only": 17.26701388888889,
+      "r2_improvement_over_hour_only": 0.7872532030691136
+    },
+    "production_components": {
+      "festival_and_transport": "extra_trees",
+      "food_and_cafe": "festival_hour_historical_profile",
+      "parking": "fresh_live_observation_or_transport_access_proxy"
+    }
+  },
+  "data_limitations": {
+    "food_cafe_labels": "Busan administrative-dong monthly/hourly area activity baseline shared by food and cafe; not individual store occupancy or a festival-day observation.",
+    "parking_labels": "No historical parking occupancy labels are present. Fresh live observations override a low-confidence transport access congestion proxy for the matching time slot."
+  }
+}
