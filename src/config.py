@@ -50,6 +50,20 @@ PARKING_CATEGORY_ALIASES = (
     "pk6",
 )
 TRANSPORT_MODEL_CATEGORY = "교통"
+TRANSPORT_CATEGORY_ALIASES = (
+    "교통",
+    "대중교통",
+    "버스",
+    "버스정류장",
+    "정류장",
+    "지하철",
+    "도시철도",
+    "전철",
+    "subway",
+    "station",
+    "transport",
+    "sw8",
+)
 AREA_PROXY_UNSUPPORTED_NUMERIC_FEATURES = (
     "festival_day",
     "day_of_week",

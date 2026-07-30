@@ -79,6 +79,14 @@ def test_live_builder_uses_local_fallback_and_marks_estimates(
     monkeypatch.setattr(live_data, "KAKAO_REST_API_KEY", "")
     monkeypatch.setattr(
         live_data,
+        "get_local_bus_stops",
+        lambda _festival_id: (
+            pd.DataFrame(columns=live_data.NEARBY_PLACE_COLUMNS),
+            {"source": "test_empty_bus_stops"},
+        ),
+    )
+    monkeypatch.setattr(
+        live_data,
         "get_live_parking",
         lambda *_args, **_kwargs: (
             [],
@@ -119,6 +127,20 @@ def test_live_builder_uses_local_fallback_and_marks_estimates(
     assert metadata["weather"]["is_estimated"] is True
     assert metadata["expected_total_visitors"]["is_estimated"] is True
     assert metadata["parking_live"]["record_count"] == 0
+
+
+def test_local_bus_stops_load_official_1km_snapshot():
+    stops, metadata = live_data.get_local_bus_stops(
+        "busan_sea_festival"
+    )
+
+    assert len(stops) == 44
+    assert stops["distance_m"].between(0, 1000).all()
+    assert stops["category"].eq("버스정류장").all()
+    assert stops["transport_type"].eq("bus_stop").all()
+    assert metadata["count"] == 44
+    assert metadata["historical_profile_stop_count"] == 31
+    assert metadata["historical_profile_is_live"] is False
 
 
 def test_weather_cache_for_old_event_is_not_reused(monkeypatch, tmp_path):
@@ -320,9 +342,18 @@ def test_attach_live_parking_adds_coordinate_record_within_one_kilometer():
     assert result.iloc[0]["live_confidence"] == "medium"
     assert result.iloc[0]["parking_available"] == 15
     assert result.iloc[0]["distance_m"] <= 1000
+    assert result.iloc[0]["recommendation_eligible"]
+    assert (
+        result.iloc[0]["recommendation_eligibility_source"]
+        == "bisco_public_portal"
+    )
+    assert (
+        result.iloc[0]["recommendation_eligibility_basis"]
+        == "public_operator_live_parking_added"
+    )
 
 
-def test_attach_live_parking_matches_existing_parking_by_coordinate():
+def test_attach_live_parking_keeps_different_name_as_separate_record():
     nearby = pd.DataFrame(
         [
             {
@@ -359,12 +390,24 @@ def test_attach_live_parking_matches_existing_parking_by_coordinate():
         )
     )
 
-    assert len(result) == 1
-    assert matched_count == 1
-    assert added_count == 0
-    assert result.iloc[0]["place_url"].endswith("/parking")
-    assert result.iloc[0]["live_congestion_score"] == 20.0
-    assert result.iloc[0]["live_confidence"] == "high"
+    assert len(result) == 2
+    assert matched_count == 0
+    assert added_count == 1
+    official = result[result["place_name"] == "공식 주차장 이름"].iloc[0]
+    kakao = result[result["place_name"] == "카카오 주차장 이름"].iloc[0]
+    assert kakao["place_url"].endswith("/parking")
+    assert not kakao["recommendation_eligible"]
+    assert official["live_congestion_score"] == 20.0
+    assert official["live_confidence"] == "high"
+    assert official["recommendation_eligible"]
+    assert (
+        official["recommendation_eligibility_source"]
+        == "bisco_parking_info_v2"
+    )
+    assert (
+        official["recommendation_eligibility_basis"]
+        == "official_openapi_live_parking_added"
+    )
 
 
 def test_attach_live_parking_ignores_coordinate_record_outside_radius():
@@ -395,3 +438,173 @@ def test_attach_live_parking_ignores_coordinate_record_outside_radius():
     assert result.empty
     assert matched_count == 0
     assert added_count == 0
+
+
+def test_parking_recommendation_eligibility_keeps_private_places_in_list():
+    nearby = pd.DataFrame(
+        [
+            {
+                "place_name": "중앙 공영주차장",
+                "category": "주차",
+                "distance_m": 100,
+            },
+            {
+                "place_name": "시장 노상주차장",
+                "category": "주차",
+                "distance_m": 200,
+            },
+            {
+                "place_name": "시민 공공주차장",
+                "category": "주차",
+                "distance_m": 300,
+            },
+            {
+                "place_name": "도시환승주차장",
+                "category": "주차",
+                "distance_m": 350,
+            },
+            {
+                "place_name": "다대대우아파트 주차장",
+                "category": "주차",
+                "distance_m": 400,
+            },
+            {
+                "place_name": "응봉초등학교 주차장",
+                "category": "주차",
+                "distance_m": 500,
+            },
+            {
+                "place_name": "일광주차장",
+                "category": "주차",
+                "distance_m": 600,
+            },
+        ]
+    )
+
+    result, matched_count, added_count = (
+        live_data.attach_live_parking_to_nearby(
+            nearby,
+            [],
+            FESTIVAL,
+        )
+    )
+
+    assert len(result) == 7
+    assert matched_count == 0
+    assert added_count == 0
+    eligibility = dict(
+        zip(
+            result["place_name"],
+            result["recommendation_eligible"],
+            strict=True,
+        )
+    )
+    assert eligibility == {
+        "중앙 공영주차장": True,
+        "시장 노상주차장": True,
+        "시민 공공주차장": True,
+        "도시환승주차장": True,
+        "다대대우아파트 주차장": False,
+        "응봉초등학교 주차장": False,
+        "일광주차장": False,
+    }
+    private = result[
+        result["place_name"] == "다대대우아파트 주차장"
+    ].iloc[0]
+    assert (
+        private["recommendation_eligibility_basis"]
+        == "public_access_not_verified"
+    )
+
+
+def test_official_live_parking_does_not_match_private_apartment_parking():
+    nearby = pd.DataFrame(
+        [
+            {
+                "place_name": "다대대우아파트 주차장",
+                "category": "주차",
+                "distance_m": 100,
+                "map_x": 128.9681,
+                "map_y": 35.0465,
+            }
+        ]
+    )
+    record = {
+        "parking_id": "P004",
+        "parking_name": "다대포 공영주차장",
+        "parking_count": 30,
+        "available_count": 70,
+        "max_count": 100,
+        "occupancy_score": 30.0,
+        "congestion_level": "여유",
+        "updated_at": "2026-08-07T19:05:00+09:00",
+        "age_seconds": 60,
+        "is_fresh": True,
+        "source": "bisco_parking_info_v2",
+        "latitude": 35.0465,
+        "longitude": 128.9681,
+    }
+
+    result, matched_count, added_count = (
+        live_data.attach_live_parking_to_nearby(
+            nearby,
+            [record],
+            FESTIVAL,
+        )
+    )
+
+    assert len(result) == 2
+    assert matched_count == 0
+    assert added_count == 1
+    apartment = result[
+        result["place_name"] == "다대대우아파트 주차장"
+    ].iloc[0]
+    public = result[result["place_name"] == "다대포 공영주차장"].iloc[0]
+    assert not apartment["recommendation_eligible"]
+    assert public["recommendation_eligible"]
+    assert (
+        public["recommendation_eligibility_basis"]
+        == "official_openapi_live_parking_added"
+    )
+
+
+def test_official_live_parking_does_not_match_unrelated_nearby_name():
+    nearby = pd.DataFrame(
+        [
+            {
+                "place_name": "일광주차장",
+                "category": "주차",
+                "distance_m": 100,
+                "map_x": 128.9681,
+                "map_y": 35.0465,
+            }
+        ]
+    )
+    record = {
+        "parking_id": "P005",
+        "parking_name": "다대포 공영주차장",
+        "occupancy_score": 20.0,
+        "congestion_level": "여유",
+        "updated_at": "2026-08-07T19:05:00+09:00",
+        "is_fresh": True,
+        "source": "bisco_parking_info_v2",
+        "latitude": 35.0465,
+        "longitude": 128.9681,
+    }
+
+    result, matched_count, added_count = (
+        live_data.attach_live_parking_to_nearby(
+            nearby,
+            [record],
+            FESTIVAL,
+        )
+    )
+
+    assert matched_count == 0
+    assert added_count == 1
+    assert set(result["place_name"]) == {
+        "일광주차장",
+        "다대포 공영주차장",
+    }
+    unrelated = result[result["place_name"] == "일광주차장"].iloc[0]
+    assert not unrelated["recommendation_eligible"]

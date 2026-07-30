@@ -76,7 +76,18 @@ def test_live_parking_for_different_hour_uses_transport_access_proxy():
 
 
 def test_nearby_item_exposes_live_parking_capacity_and_source():
-    predicted = predict_dataframe(pd.DataFrame([_row()]), _bundle()).iloc[0]
+    predicted = predict_dataframe(
+        pd.DataFrame(
+            [
+                _row(
+                    recommendation_eligible=True,
+                    recommendation_eligibility_source="official_public_parking",
+                    recommendation_eligibility_basis="공영주차장 확인",
+                )
+            ]
+        ),
+        _bundle(),
+    ).iloc[0]
 
     item = _nearby_prediction_item(predicted)
 
@@ -88,3 +99,8 @@ def test_nearby_item_exposes_live_parking_capacity_and_source():
     assert item["occupied_spaces"] == 20
     assert item["available_spaces"] == 80
     assert item["capacity"] == 100
+    assert item["recommendation_eligible"] is True
+    assert item["recommendation_eligibility_source"] == (
+        "official_public_parking"
+    )
+    assert item["recommendation_eligibility_basis"] == "공영주차장 확인"

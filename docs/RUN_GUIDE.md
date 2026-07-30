@@ -172,8 +172,29 @@ Invoke-RestMethod `
   "nearby_1km_summary": {
     "radius_m": 1000,
     "place_count": 59,
+    "scored_place_count": 54,
+    "unscored_place_count": 5,
     "average_score": 54.3,
-    "level": "보통"
+    "level": "보통",
+    "aggregation_method": "equal_weighted_independent_signals",
+    "composite_signal_count": 2,
+    "signal_coverage": {
+      "available_signal_count": 2,
+      "possible_signal_count": 3,
+      "coverage_ratio": 0.667
+    },
+    "signals": [
+      {
+        "signal_id": "food_cafe_area_activity",
+        "average_score": 48.2,
+        "level": "보통"
+      },
+      {
+        "signal_id": "transport_access",
+        "average_score": 60.4,
+        "level": "보통"
+      }
+    ]
   },
   "nearby_1km_congestion": [
     {
@@ -183,7 +204,9 @@ Invoke-RestMethod `
       "score": 66.3,
       "level": "혼잡",
       "longitude": 128.9683988,
-      "latitude": 35.0472971
+      "latitude": 35.0472971,
+      "distance_source": "coordinate_recalculated",
+      "distance_verified": true
     }
   ],
   "nearby_1km_category_congestion": {
@@ -288,11 +311,19 @@ Invoke-RestMethod `
 주차장의 장소 수, 평균 혼잡도와 수집된 전체 장소가 포함됩니다.
 카테고리에 해당하는 장소가 없으면 점수는 `null`, 등급은 `정보 없음`입니다.
 
+`nearby_1km_summary.average_score`는 장소 전체의 단순 평균이 아닙니다.
+음식·카페 상권 활동, 대중교통·주차 접근, 실제 주차 점유 중 사용 가능한
+독립 신호를 각각 한 번씩 같은 비중으로 평균합니다. 신호가 몇 개 사용됐는지는
+`signal_coverage`와 `signals`에서 확인해야 합니다. 학습 근거가 없는 장소는
+목록에 유지되지만 점수는 `null`이며 이 계산에서 제외됩니다.
+
 카카오 REST API 키가 설정돼 있으면 축제 개최지를 기준으로 음식점·카페·
 편의점·주차장을 페이지·분할 검색한 뒤 장소 ID 중복을 제거하고, WGS84
 좌표로 거리를 다시 계산해 1km 이내 결과만 TourAPI 장소와 합칩니다.
 장소의 위도와 경도는 혼잡도 응답에 포함되어 카카오 지도 마커로 사용할
-수 있습니다.
+수 있습니다. 좌표가 있는 장소는 서버가 거리를 다시 계산하며
+`distance_verified=true`로 반환합니다. 좌표가 없는 저장 장소는 제공된
+거리를 사용하고 `distance_verified=false`로 구분합니다.
 
 신선한 공영주차장 점유 데이터가 있고 관측 시각과 요청 시간대가 같으면
 해당 주차장 점수는 모델 추정값 대신 실제 점유율을 사용합니다. 응답의

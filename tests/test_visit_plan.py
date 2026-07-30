@@ -56,6 +56,11 @@ def test_route_uses_low_congestion_then_short_distance_without_hours():
             "distance_m": 50,
             "score": 80,
             "level": "혼잡",
+            "recommendation_eligible": True,
+            "recommendation_eligibility_source": "place_name",
+            "recommendation_eligibility_basis": (
+                "explicit_public_parking_designation:공영"
+            ),
         },
         {
             "place_name": "여유 주차장",
@@ -70,6 +75,11 @@ def test_route_uses_low_congestion_then_short_distance_without_hours():
             "freshness_seconds": 120,
             "available_spaces": 80,
             "capacity": 100,
+            "recommendation_eligible": True,
+            "recommendation_eligibility_source": "bisco_parking_info_v2",
+            "recommendation_eligibility_basis": (
+                "official_openapi_live_parking_matched"
+            ),
         },
         {
             "place_name": "가까운 식당",
@@ -118,3 +128,103 @@ def test_route_uses_low_congestion_then_short_distance_without_hours():
     assert parking["source"] == "bisco_parking_info_v2"
     assert parking["available_spaces"] == 80
     assert parking["capacity"] == 100
+    assert parking["recommendation_eligible"] is True
+    assert (
+        parking["recommendation_eligibility_source"]
+        == "bisco_parking_info_v2"
+    )
+    assert (
+        parking["recommendation_eligibility_basis"]
+        == "official_openapi_live_parking_matched"
+    )
+
+
+def test_route_excludes_private_parking_even_when_its_score_is_lower():
+    selection = VisitPlanSelection(arrival_mode="parking")
+    candidates = [
+        {
+            "place_name": "응봉초등학교 주차장",
+            "category": "주차",
+            "distance_m": 50,
+            "score": 5,
+            "level": "여유",
+            "recommendation_eligible": False,
+            "recommendation_eligibility_source": "place_inventory",
+            "recommendation_eligibility_basis": (
+                "public_access_not_verified"
+            ),
+        },
+        {
+            "place_name": "중앙 공영주차장",
+            "category": "주차",
+            "distance_m": 400,
+            "score": 60,
+            "level": "보통",
+            "recommendation_eligible": True,
+            "recommendation_eligibility_source": "place_name",
+            "recommendation_eligibility_basis": (
+                "explicit_public_parking_designation:공영"
+            ),
+        },
+    ]
+
+    route = _build_recommended_route(
+        selection,
+        candidates,
+        date="2026-08-07",
+        time="16:00",
+    )
+
+    parking_step = route["steps"][0]
+    assert parking_step["status"] == "available"
+    assert parking_step["place"]["place_name"] == "중앙 공영주차장"
+
+
+def test_route_does_not_fallback_to_private_parking():
+    route = _build_recommended_route(
+        VisitPlanSelection(arrival_mode="parking"),
+        [
+            {
+                "place_name": "다대대우아파트 주차장",
+                "category": "주차",
+                "distance_m": 20,
+                "score": 10,
+                "level": "여유",
+                "recommendation_eligible": False,
+                "recommendation_eligibility_source": "place_inventory",
+                "recommendation_eligibility_basis": (
+                    "public_access_not_verified"
+                ),
+            }
+        ],
+        date="2026-08-07",
+        time="16:00",
+    )
+
+    parking_step = route["steps"][0]
+    assert parking_step["status"] == "unavailable"
+    assert parking_step["place"] is None
+
+
+def test_route_does_not_recommend_observed_full_public_parking():
+    route = _build_recommended_route(
+        VisitPlanSelection(arrival_mode="parking"),
+        [
+            {
+                "place_name": "만차 공영주차장",
+                "category": "주차",
+                "distance_m": 100,
+                "score": 100,
+                "level": "매우 혼잡",
+                "measurement_type": "observed",
+                "available_spaces": 0,
+                "recommendation_eligible": True,
+            }
+        ],
+        date="2026-08-07",
+        time="19:00",
+    )
+
+    parking_step = route["steps"][0]
+    assert parking_step["status"] == "unavailable"
+    assert parking_step["place"] is None

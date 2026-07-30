@@ -40,12 +40,17 @@ NEARBY_PLACES = pd.DataFrame(
             "place_url": "https://place.map.kakao.com/cafe",
         },
         {
-            "place_name": "테스트 주차장",
+            "place_name": "테스트 공영주차장",
             "category": "주차",
             "distance_m": 320.0,
             "map_x": 128.9669,
             "map_y": 35.0485,
             "place_url": "https://place.map.kakao.com/parking",
+            "recommendation_eligible": True,
+            "recommendation_eligibility_source": "place_name",
+            "recommendation_eligibility_basis": (
+                "explicit_public_parking_designation:공영"
+            ),
         },
         {
             "place_name": "다대포해수욕장역",
@@ -195,6 +200,74 @@ def test_predict_time_builds_single_transport_and_multiple_stop_route(
     assert route["steps"][2]["place"]["place_url"].endswith("/cafe")
 
 
+def test_predict_time_parking_route_excludes_private_parking(monkeypatch):
+    places = pd.concat(
+        [
+            NEARBY_PLACES,
+            pd.DataFrame(
+                [
+                    {
+                        "place_name": "다대대우아파트 주차장",
+                        "category": "주차",
+                        "distance_m": 10.0,
+                        "map_x": 128.9681,
+                        "map_y": 35.0465,
+                        "place_url": (
+                            "https://place.map.kakao.com/private-parking"
+                        ),
+                        "recommendation_eligible": False,
+                        "recommendation_eligibility_source": (
+                            "place_inventory"
+                        ),
+                        "recommendation_eligibility_basis": (
+                            "public_access_not_verified"
+                        ),
+                    }
+                ]
+            ),
+        ],
+        ignore_index=True,
+    )
+    monkeypatch.setattr(
+        api,
+        "build_live_prediction_input",
+        lambda *_args, **_kwargs: (
+            FESTIVAL.copy(),
+            places,
+            METADATA.copy(),
+        ),
+    )
+
+    response = TestClient(app).post(
+        "/predict/time",
+        json={
+            "festival_id": "busan_sea_festival",
+            "date": "2026-08-07",
+            "time": "19:00",
+            "visit_plan": {"arrival_mode": "parking"},
+        },
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    parking_places = {
+        item["place_name"]: item
+        for item in result["nearby_1km_congestion"]
+        if item["category"] == "주차"
+    }
+    assert "다대대우아파트 주차장" in parking_places
+    assert (
+        parking_places["다대대우아파트 주차장"][
+            "recommendation_eligible"
+        ]
+        is False
+    )
+    parking_step = result["recommended_route"]["steps"][0]
+    assert parking_step["status"] == "available"
+    assert parking_step["place"]["place_name"] == "테스트 공영주차장"
+    assert parking_step["place"]["recommendation_eligible"] is True
+
+
 def test_predict_time_returns_400_outside_festival_period(monkeypatch):
     _mock_live_input(monkeypatch)
 
@@ -295,6 +368,9 @@ def test_predict_date_returns_route_for_selected_visit_plan(monkeypatch):
         for step in result["recommended_route"]["steps"]
     ] == ["parking", "restaurant", "cafe"]
     assert result["recommended_route"]["operating_hours_used"] is False
+    parking_step = result["recommended_route"]["steps"][0]
+    assert parking_step["status"] == "available"
+    assert parking_step["place"]["recommendation_eligible"] is True
 
 
 def test_predict_date_rejects_unsupported_festival_name():

@@ -13,6 +13,13 @@ import pandas as pd
 import requests
 
 try:
+    from .collect_bus_stops import (
+        BUS_PROFILE_SOURCE,
+        BUS_PROFILE_SOURCE_DATE,
+        BUS_STOP_SOURCE,
+        BUS_STOP_SOURCE_DATE,
+        load_bus_stops_for_festival,
+    )
     from .collect_kakao import haversine_distance_m, search_kakao_nearby
     from .collect_tourapi import get_location_based_places, keep_supported_festivals, search_festivals
     from .config import (
@@ -32,12 +39,21 @@ try:
     )
     from .features import normalize_festival_period
     from .parking_live import (
+        OFFICIAL_SOURCE,
+        PUBLIC_PORTAL_SOURCE,
         fetch_best_effort_live_parking,
         fetch_official_live_parking,
         fetch_public_portal_live_parking,
     )
     from .predict import load_nearby_places_for_festival
 except ImportError:
+    from collect_bus_stops import (
+        BUS_PROFILE_SOURCE,
+        BUS_PROFILE_SOURCE_DATE,
+        BUS_STOP_SOURCE,
+        BUS_STOP_SOURCE_DATE,
+        load_bus_stops_for_festival,
+    )
     from collect_kakao import haversine_distance_m, search_kakao_nearby
     from collect_tourapi import get_location_based_places, keep_supported_festivals, search_festivals
     from config import (
@@ -57,6 +73,8 @@ except ImportError:
     )
     from features import normalize_festival_period
     from parking_live import (
+        OFFICIAL_SOURCE,
+        PUBLIC_PORTAL_SOURCE,
         fetch_best_effort_live_parking,
         fetch_official_live_parking,
         fetch_public_portal_live_parking,
@@ -87,6 +105,32 @@ NEARBY_PLACE_COLUMNS = [
     "map_y",
     "place_url",
 ]
+PUBLIC_PARKING_DESIGNATIONS = (
+    "공영",
+    "공공",
+    "노상",
+    "환승",
+    "public parking",
+    "municipal parking",
+    "street parking",
+    "park and ride",
+    "park-and-ride",
+)
+RESTRICTED_PARKING_DESIGNATIONS = (
+    "아파트",
+    "학교",
+    "초등학교",
+    "중학교",
+    "고등학교",
+    "대학교",
+    "유치원",
+    "빌라",
+    "오피스텔",
+)
+LIVE_PARKING_RECOMMENDATION_BASES = {
+    OFFICIAL_SOURCE: "official_openapi_live_parking",
+    PUBLIC_PORTAL_SOURCE: "public_operator_live_parking",
+}
 
 
 def _cache_path(festival_id: str, kind: str) -> Path:
@@ -321,6 +365,42 @@ def get_live_nearby_places(
     )
 
 
+def get_local_bus_stops(
+    festival_id: str,
+) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """공식 좌표 스냅샷에서 축제장 1km 버스정류장을 불러옵니다."""
+    try:
+        stops = load_bus_stops_for_festival(festival_id)
+    except (FileNotFoundError, OSError, ValueError):
+        return pd.DataFrame(columns=NEARBY_PLACE_COLUMNS), _metadata(
+            "bus_stop_snapshot_unavailable",
+            note="버스정류장 좌표 스냅샷을 사용할 수 없습니다.",
+        )
+    profile_count = int(
+        stops.get(
+            "historical_profile_available",
+            pd.Series(False, index=stops.index),
+        ).map(
+            lambda value: (
+                value is True
+                or str(value).strip().lower() in {"1", "true", "yes"}
+            )
+        ).sum()
+    )
+    metadata = _metadata(BUS_STOP_SOURCE)
+    metadata.update(
+        {
+            "source_date": BUS_STOP_SOURCE_DATE,
+            "count": len(stops),
+            "historical_profile_source": BUS_PROFILE_SOURCE,
+            "historical_profile_source_date": BUS_PROFILE_SOURCE_DATE,
+            "historical_profile_stop_count": profile_count,
+            "historical_profile_is_live": False,
+        }
+    )
+    return stops, metadata
+
+
 def get_kakao_nearby_places(
     festival_id: str,
     festival: dict[str, Any],
@@ -439,6 +519,45 @@ def _merge_nearby_places(*frames: pd.DataFrame) -> pd.DataFrame:
         ]
     )
     return result.sort_values("distance_m").reset_index(drop=True)
+
+
+def _revalidate_nearby_coordinate_distances(
+    nearby: pd.DataFrame,
+    festival: dict[str, Any],
+) -> pd.DataFrame:
+    """좌표가 있는 장소의 거리를 서버에서 다시 계산해 1km로 제한합니다."""
+    if nearby.empty:
+        return nearby.copy()
+    result = nearby.copy()
+    keep_indexes: list[object] = []
+    center_latitude = float(festival["map_y"])
+    center_longitude = float(festival["map_x"])
+    for index, place in result.iterrows():
+        latitude = _valid_coordinate(place.get("map_y"), latitude=True)
+        longitude = _valid_coordinate(place.get("map_x"), latitude=False)
+        raw_latitude = place.get("map_y")
+        raw_longitude = place.get("map_x")
+        has_latitude = raw_latitude is not None and not pd.isna(raw_latitude)
+        has_longitude = raw_longitude is not None and not pd.isna(raw_longitude)
+        if not has_latitude and not has_longitude:
+            keep_indexes.append(index)
+            continue
+        if latitude is None or longitude is None:
+            continue
+        distance = haversine_distance_m(
+            center_latitude,
+            center_longitude,
+            latitude,
+            longitude,
+        )
+        if distance <= MAX_NEARBY_DISTANCE_M:
+            result.at[index, "distance_m"] = round(distance, 1)
+            keep_indexes.append(index)
+    return (
+        result.loc[keep_indexes]
+        .sort_values("distance_m", kind="stable")
+        .reset_index(drop=True)
+    )
 
 
 def _refresh_parking_freshness(
@@ -592,6 +711,89 @@ def _is_parking_category(value: object) -> bool:
     return any(alias in normalized for alias in ("주차", "parking", "pk6"))
 
 
+def _parking_designation_text(place: object) -> str:
+    if isinstance(place, pd.Series):
+        getter = place.get
+    elif isinstance(place, dict):
+        getter = place.get
+    else:
+        return ""
+    values = []
+    for field in ("place_name", "category", "address"):
+        value = getter(field)
+        if value is None or pd.isna(value):
+            values.append("")
+        else:
+            values.append(str(value).strip().lower())
+    return " ".join(values)
+
+
+def _explicit_public_parking_designation(place: object) -> str | None:
+    text = _parking_designation_text(place)
+    return next(
+        (
+            designation
+            for designation in PUBLIC_PARKING_DESIGNATIONS
+            if designation in text
+        ),
+        None,
+    )
+
+
+def _has_restricted_parking_designation(place: object) -> bool:
+    if _explicit_public_parking_designation(place) is not None:
+        return False
+    text = _parking_designation_text(place)
+    return any(
+        designation in text
+        for designation in RESTRICTED_PARKING_DESIGNATIONS
+    )
+
+
+def _initialize_parking_recommendation_eligibility(
+    nearby: pd.DataFrame,
+) -> pd.DataFrame:
+    result = nearby.copy()
+    for field in (
+        "recommendation_eligible",
+        "recommendation_eligibility_source",
+        "recommendation_eligibility_basis",
+    ):
+        if field not in result:
+            result[field] = pd.NA
+
+    for index, place in result.iterrows():
+        if not _is_parking_category(place.get("category")):
+            continue
+        existing_eligibility = place.get("recommendation_eligible")
+        if existing_eligibility is not None and not pd.isna(
+            existing_eligibility
+        ):
+            continue
+        designation = _explicit_public_parking_designation(place)
+        if designation is None:
+            result.at[index, "recommendation_eligible"] = False
+            result.at[
+                index,
+                "recommendation_eligibility_source",
+            ] = "place_inventory"
+            result.at[
+                index,
+                "recommendation_eligibility_basis",
+            ] = "public_access_not_verified"
+            continue
+        result.at[index, "recommendation_eligible"] = True
+        result.at[
+            index,
+            "recommendation_eligibility_source",
+        ] = "place_name"
+        result.at[
+            index,
+            "recommendation_eligibility_basis",
+        ] = f"explicit_public_parking_designation:{designation}"
+    return result
+
+
 def _parking_name_keys(value: object) -> set[str]:
     normalized = re.sub(
         r"[^0-9a-z가-힣]",
@@ -641,15 +843,24 @@ def _matching_parking_index(
         index
         for index, row in nearby.iterrows()
         if _is_parking_category(row.get("category"))
+        and not _has_restricted_parking_designation(row)
     ]
     if not parking_indexes:
         return None
 
+    record_keys = _parking_name_keys(record.get("parking_name"))
+    if not record_keys:
+        return None
     latitude = _valid_coordinate(record.get("latitude"), latitude=True)
     longitude = _valid_coordinate(record.get("longitude"), latitude=False)
     if latitude is not None and longitude is not None:
         coordinate_matches = []
         for index in parking_indexes:
+            if not (
+                record_keys
+                & _parking_name_keys(nearby.at[index, "place_name"])
+            ):
+                continue
             row_latitude = _valid_coordinate(
                 nearby.at[index, "map_y"],
                 latitude=True,
@@ -671,9 +882,6 @@ def _matching_parking_index(
         if coordinate_matches:
             return min(coordinate_matches)[1]
 
-    record_keys = _parking_name_keys(record.get("parking_name"))
-    if not record_keys:
-        return None
     name_matches = [
         index
         for index in parking_indexes
@@ -688,11 +896,12 @@ def attach_live_parking_to_nearby(
     festival: dict[str, Any],
 ) -> tuple[pd.DataFrame, int, int]:
     """1km 주차 장소에 실시간 점유값을 붙이고 좌표가 있으면 신규 추가합니다."""
-    result = nearby.copy()
+    result = _initialize_parking_recommendation_eligibility(nearby)
     matched_count = 0
     added_count = 0
 
     for record in parking_records:
+        was_added = False
         distance_m = _parking_record_distance(record, festival)
         if distance_m is not None and distance_m > MAX_NEARBY_DISTANCE_M:
             continue
@@ -700,6 +909,13 @@ def attach_live_parking_to_nearby(
         matched_index = _matching_parking_index(result, record)
         if matched_index is None and distance_m is not None:
             matched_index = len(result)
+            public_designation = _explicit_public_parking_designation(
+                {
+                    "place_name": record.get("parking_name"),
+                    "category": "주차",
+                    "address": record.get("address", ""),
+                }
+            )
             new_row = pd.DataFrame(
                 [
                     {
@@ -713,6 +929,20 @@ def attach_live_parking_to_nearby(
                         "map_y": record.get("latitude"),
                         "address": record.get("address", ""),
                         "place_url": record.get("source_url", ""),
+                        "recommendation_eligible": (
+                            public_designation is not None
+                        ),
+                        "recommendation_eligibility_source": (
+                            "place_name"
+                            if public_designation is not None
+                            else "place_inventory"
+                        ),
+                        "recommendation_eligibility_basis": (
+                            "explicit_public_parking_designation:"
+                            f"{public_designation}"
+                            if public_designation is not None
+                            else "public_access_not_verified"
+                        ),
                     }
                 ]
             )
@@ -722,10 +952,24 @@ def attach_live_parking_to_nearby(
                 else pd.concat([result, new_row], ignore_index=True)
             )
             added_count += 1
+            was_added = True
         elif matched_index is None:
             continue
         else:
             matched_count += 1
+
+        live_source = str(record.get("source") or "").strip()
+        live_basis = LIVE_PARKING_RECOMMENDATION_BASES.get(live_source)
+        if live_basis is not None:
+            result.at[matched_index, "recommendation_eligible"] = True
+            result.at[
+                matched_index,
+                "recommendation_eligibility_source",
+            ] = live_source
+            result.at[
+                matched_index,
+                "recommendation_eligibility_basis",
+            ] = f"{live_basis}_{'added' if was_added else 'matched'}"
 
         values = {
             "parking_id": record.get("parking_id"),
@@ -973,7 +1217,8 @@ def build_live_prediction_input(
         now=now,
         force_refresh=force_refresh,
     )
-    nearby = _merge_nearby_places(nearby, kakao_nearby)
+    bus_stops, bus_stops_meta = get_local_bus_stops(festival_id)
+    nearby = _merge_nearby_places(nearby, kakao_nearby, bus_stops)
     parking_records, parking_meta = get_live_parking(
         festival_id,
         now=now,
@@ -986,8 +1231,22 @@ def build_live_prediction_input(
             festival,
         )
     )
+    nearby = _revalidate_nearby_coordinate_distances(nearby, festival)
     parking_meta["matched_count"] = parking_matched_count
     parking_meta["added_with_coordinates_count"] = parking_added_count
+    parking_mask = nearby["category"].map(_is_parking_category)
+    recommendation_eligible = nearby["recommendation_eligible"].map(
+        lambda value: (
+            value is True
+            or str(value).strip().lower() in {"1", "true", "yes"}
+        )
+    )
+    parking_meta["recommendation_eligible_count"] = int(
+        (parking_mask & recommendation_eligible).sum()
+    )
+    parking_meta["recommendation_ineligible_count"] = int(
+        (parking_mask & ~recommendation_eligible).sum()
+    )
     weather, weather_meta = get_live_weather(
         festival_id,
         festival,
@@ -999,13 +1258,14 @@ def build_live_prediction_input(
     metadata = {
         "festival": festival_meta,
         "nearby_places": {
-            "source": "tourapi_kakao_and_parking",
+            "source": "tourapi_kakao_bus_stops_and_parking",
             "is_cached": bool(nearby_meta.get("is_cached")),
             "is_estimated": False,
             "count": len(nearby),
             "sources": {
                 "tourapi_or_local": nearby_meta,
                 "kakao": kakao_meta,
+                "bus_stops": bus_stops_meta,
             },
         },
         "parking_live": parking_meta,

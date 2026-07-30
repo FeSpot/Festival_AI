@@ -66,6 +66,12 @@ class NearbyPlace(BaseModel):
         json_schema_extra={"example": "https://place.map.kakao.com/1"},
     )
 
+    @model_validator(mode="after")
+    def require_coordinate_pair(self) -> "NearbyPlace":
+        if (self.map_x is None) != (self.map_y is None):
+            raise ValueError("map_x와 map_y는 함께 입력해야 합니다.")
+        return self
+
 
 class HourlyWeather(BaseModel):
     date: str | None = Field(default=None, json_schema_extra={"example": "2025-08-01"})
@@ -348,7 +354,15 @@ def _route_place_payload(place: dict) -> dict:
         "level",
         "longitude",
         "latitude",
+        "distance_source",
+        "distance_verified",
         "place_url",
+        "place_source",
+        "transport_type",
+        "stop_id",
+        "ars_no",
+        "stop_type",
+        "route_numbers",
         "measurement_type",
         "source",
         "confidence",
@@ -357,6 +371,9 @@ def _route_place_payload(place: dict) -> dict:
         "occupied_spaces",
         "available_spaces",
         "capacity",
+        "recommendation_eligible",
+        "recommendation_eligibility_source",
+        "recommendation_eligibility_basis",
     )
     return {
         field: place[field]
@@ -371,6 +388,28 @@ def _route_score(place: dict) -> float | None:
     except (TypeError, ValueError):
         return None
     return score if math.isfinite(score) else None
+
+
+def _is_recommendation_eligible_parking(place: dict) -> bool:
+    value = place.get("recommendation_eligible")
+    eligible = value is True or str(value).strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }
+    if not eligible:
+        return False
+    if str(place.get("measurement_type") or "").strip().lower() != "observed":
+        return True
+    available_spaces = place.get("available_spaces")
+    if available_spaces is None:
+        return True
+    try:
+        return math.isfinite(float(available_spaces)) and float(
+            available_spaces
+        ) > 0
+    except (TypeError, ValueError):
+        return False
 
 
 def _build_recommended_route(
@@ -396,6 +435,10 @@ def _build_recommended_route(
                 settings["aliases"],
             )
             and _route_score(item) is not None
+            and (
+                purpose != "parking"
+                or _is_recommendation_eligible_parking(item)
+            )
         ]
         matched.sort(
             key=lambda item: (

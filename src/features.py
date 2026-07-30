@@ -400,6 +400,9 @@ def build_nearby_place_prediction_rows(
             "parking_occupied",
             "parking_available",
             "parking_capacity",
+            "recommendation_eligible",
+            "recommendation_eligibility_source",
+            "recommendation_eligibility_basis",
         ):
             value = place.get(field)
             temp[field] = value if _has_value(value) else None

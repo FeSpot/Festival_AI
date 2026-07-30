@@ -360,3 +360,138 @@ def test_food_cafe_prediction_does_not_use_tree_when_profile_is_missing():
     assert result.iloc[0]["congestion_level"] == "정보 없음"
     assert result.iloc[0]["congestion_measurement_type"] == "unavailable"
     assert pipeline.last_input is None
+
+
+@pytest.mark.parametrize(
+    "category",
+    ["관광", "gas station", "police station"],
+)
+def test_unsupported_nearby_category_is_not_sent_to_tree_model(category):
+    pipeline = _RecordingPipeline()
+    rows = pd.DataFrame(
+        [
+            {
+                "festival_id": "busan_sea_festival",
+                "festival_name": "부산바다축제",
+                "target_type": "nearby",
+                "place_category": category,
+                "hour": 19,
+                "distance_m": 100,
+            }
+        ]
+    )
+
+    result = predict_dataframe(
+        rows,
+        {
+            "pipeline": pipeline,
+            "numeric_features": NUMERIC_FEATURES,
+            "categorical_features": CATEGORICAL_FEATURES,
+        },
+    )
+
+    assert pd.isna(result.iloc[0]["congestion_score"])
+    assert result.iloc[0]["congestion_level"] == "정보 없음"
+    assert result.iloc[0]["congestion_measurement_type"] == "unavailable"
+    assert result.iloc[0]["congestion_source"] == "unsupported_place_category"
+    assert result.iloc[0]["congestion_confidence"] == "none"
+    assert pipeline.last_input is None
+
+
+@pytest.mark.parametrize(
+    "category",
+    ["대중교통", "지하철", "SW8", "station", "subway station"],
+)
+def test_transport_aliases_are_normalized_to_trained_category(category):
+    pipeline = _RecordingPipeline()
+    rows = pd.DataFrame(
+        [
+            {
+                "festival_id": "busan_sea_festival",
+                "festival_name": "부산바다축제",
+                "target_type": "nearby",
+                "place_category": category,
+                "hour": 19,
+                "distance_m": 300,
+            }
+        ]
+    )
+
+    result = predict_dataframe(
+        rows,
+        {
+            "pipeline": pipeline,
+            "numeric_features": NUMERIC_FEATURES,
+            "categorical_features": CATEGORICAL_FEATURES,
+        },
+    )
+
+    assert result.iloc[0]["congestion_score"] == 10.0
+    assert pipeline.last_input.iloc[0]["place_category"] == "교통"
+
+
+def test_bus_stop_without_historical_profile_is_not_sent_to_subway_model():
+    pipeline = _RecordingPipeline()
+    rows = pd.DataFrame(
+        [
+            {
+                "festival_id": "busan_sea_festival",
+                "festival_name": "부산바다축제",
+                "target_type": "nearby",
+                "place_category": "버스정류장",
+                "hour": 19,
+                "distance_m": 300,
+            }
+        ]
+    )
+
+    result = predict_dataframe(
+        rows,
+        {
+            "pipeline": pipeline,
+            "numeric_features": NUMERIC_FEATURES,
+            "categorical_features": CATEGORICAL_FEATURES,
+        },
+    )
+
+    assert pd.isna(result.iloc[0]["congestion_score"])
+    assert result.iloc[0]["congestion_measurement_type"] == "unavailable"
+    assert result.iloc[0]["congestion_source"] == (
+        "bus_boarding_profile_unavailable"
+    )
+    assert result.iloc[0]["congestion_confidence"] == "none"
+    assert pipeline.last_input is None
+
+
+def test_bus_stop_uses_historical_boarding_profile_when_available():
+    pipeline = _RecordingPipeline()
+    rows = pd.DataFrame(
+        [
+            {
+                "festival_id": "busan_sea_festival",
+                "festival_name": "부산바다축제",
+                "target_type": "nearby",
+                "place_category": "버스정류장",
+                "historical_bus_profile_score": 43.2,
+                "hour": 19,
+                "distance_m": 300,
+            }
+        ]
+    )
+
+    result = predict_dataframe(
+        rows,
+        {
+            "pipeline": pipeline,
+            "numeric_features": NUMERIC_FEATURES,
+            "categorical_features": CATEGORICAL_FEATURES,
+        },
+    )
+
+    assert result.iloc[0]["congestion_score"] == 43.2
+    assert result.iloc[0]["congestion_measurement_type"] == "proxy"
+    assert result.iloc[0]["congestion_source"] == (
+        "bus_boarding_profile_20230731"
+    )
+    assert result.iloc[0]["congestion_confidence"] == "low"
+    assert pipeline.last_input is None
