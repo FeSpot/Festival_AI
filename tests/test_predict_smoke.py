@@ -37,6 +37,7 @@ def test_predict_smoke_with_trained_festival_demo_input():
                 "distance_m": 300,
                 "map_x": 128.965,
                 "map_y": 35.048,
+                "place_url": "https://place.map.kakao.com/1",
             }
         ]
     )
@@ -59,3 +60,4 @@ def test_predict_smoke_with_trained_festival_demo_input():
     nearby_result = result["predictions"][0]["nearby_1km_congestion"][0]
     assert nearby_result["longitude"] == 128.965
     assert nearby_result["latitude"] == 35.048
+    assert nearby_result["place_url"] == "https://place.map.kakao.com/1"

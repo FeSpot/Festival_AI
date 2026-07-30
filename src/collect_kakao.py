@@ -30,6 +30,7 @@ KAKAO_CATEGORY_GROUPS = {
     "CE7": "카페",
     "CS2": "편의점",
     "PK6": "주차",
+    "SW8": "대중교통",
 }
 EMPTY_COLUMNS = [
     "place_name",

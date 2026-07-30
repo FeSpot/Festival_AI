@@ -29,6 +29,7 @@ NEARBY_PLACES = pd.DataFrame(
             "distance_m": 120.5,
             "map_x": 128.9684,
             "map_y": 35.0472,
+            "place_url": "https://place.map.kakao.com/restaurant",
         },
         {
             "place_name": "테스트 카페",
@@ -36,6 +37,7 @@ NEARBY_PLACES = pd.DataFrame(
             "distance_m": 220.0,
             "map_x": 128.9671,
             "map_y": 35.0480,
+            "place_url": "https://place.map.kakao.com/cafe",
         },
         {
             "place_name": "테스트 주차장",
@@ -43,6 +45,14 @@ NEARBY_PLACES = pd.DataFrame(
             "distance_m": 320.0,
             "map_x": 128.9669,
             "map_y": 35.0485,
+            "place_url": "https://place.map.kakao.com/parking",
+        },
+        {
+            "place_name": "다대포해수욕장역",
+            "category": "교통",
+            "distance_m": 300.0,
+            "map_x": 128.9659,
+            "map_y": 35.0483,
         },
     ]
 )
@@ -50,7 +60,7 @@ NEARBY_PLACES = pd.DataFrame(
 METADATA = {
     "nearby_places": {
         "source": "kakao_local_search",
-        "count": 3,
+        "count": 4,
     }
 }
 
@@ -87,9 +97,9 @@ def test_predict_time_returns_festival_and_nearby_congestion(monkeypatch):
     assert result["time_range"] == "19:00~20:00"
     assert 0 <= result["festival_congestion"]["score"] <= 100
     assert result["nearby_1km_summary"]["radius_m"] == 1000
-    assert result["nearby_1km_summary"]["place_count"] == 3
+    assert result["nearby_1km_summary"]["place_count"] == 4
     assert 0 <= result["nearby_1km_summary"]["average_score"] <= 100
-    assert len(result["nearby_1km_congestion"]) == 3
+    assert len(result["nearby_1km_congestion"]) == 4
     assert set(result["nearby_1km_category_congestion"]) == {
         "restaurants",
         "cafes",
@@ -105,6 +115,42 @@ def test_predict_time_returns_festival_and_nearby_congestion(monkeypatch):
         == 1
     )
     assert result["data_metadata"] == METADATA
+
+
+def test_predict_time_builds_single_transport_and_multiple_stop_route(
+    monkeypatch,
+):
+    _mock_live_input(monkeypatch)
+
+    response = TestClient(app).post(
+        "/predict/time",
+        json={
+            "festival_id": "busan_sea_festival",
+            "date": "2026-08-07",
+            "time": "19:00",
+            "visit_plan": {
+                "arrival_mode": "public_transport",
+                "stops": ["restaurant", "cafe"],
+            },
+        },
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["selected_visit_plan"] == {
+        "arrival_mode": "public_transport",
+        "stops": ["restaurant", "cafe"],
+    }
+    route = result["recommended_route"]
+    assert route["operating_hours_used"] is False
+    assert [step["purpose"] for step in route["steps"]] == [
+        "public_transport",
+        "restaurant",
+        "cafe",
+    ]
+    assert all(step["status"] == "available" for step in route["steps"])
+    assert route["steps"][1]["place"]["place_url"].endswith("/restaurant")
+    assert route["steps"][2]["place"]["place_url"].endswith("/cafe")
 
 
 def test_predict_time_returns_400_outside_festival_period(monkeypatch):
@@ -180,6 +226,33 @@ def test_predict_date_returns_recommendation_and_hourly_congestion(monkeypatch):
         assert set(slot) == {"time", "festival_congestion"}
         assert 0 <= slot["festival_congestion"]["score"] <= 100
     assert result["data_metadata"] == METADATA
+
+
+def test_predict_date_returns_route_for_selected_visit_plan(monkeypatch):
+    _mock_live_input(monkeypatch)
+
+    response = TestClient(app).post(
+        "/predict/date",
+        json={
+            "festival_name": "부산바다축제",
+            "date": "2026-08-07",
+            "visit_plan": {
+                "arrival_mode": "parking",
+                "stops": ["restaurant", "cafe"],
+            },
+        },
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["recommended_route"]["basis"]["time"] == (
+        result["recommended_arrival"]["time"]
+    )
+    assert [
+        step["purpose"]
+        for step in result["recommended_route"]["steps"]
+    ] == ["parking", "restaurant", "cafe"]
+    assert result["recommended_route"]["operating_hours_used"] is False
 
 
 def test_predict_date_rejects_unsupported_festival_name():

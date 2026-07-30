@@ -44,8 +44,15 @@ def test_search_kakao_nearby_filters_one_kilometer(monkeypatch):
         "가까운 CE7",
         "가까운 CS2",
         "가까운 PK6",
+        "가까운 SW8",
     }
-    assert set(result["category"]) == {"음식", "카페", "편의점", "주차"}
+    assert set(result["category"]) == {
+        "음식",
+        "카페",
+        "편의점",
+        "주차",
+        "대중교통",
+    }
     assert result["distance_m"].max() < 1000
     assert result["map_x"].notna().all()
     assert result["map_y"].notna().all()

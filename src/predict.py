@@ -184,6 +184,9 @@ def _nearby_prediction_item(place: pd.Series) -> dict:
     if longitude is not None and latitude is not None:
         item["longitude"] = longitude
         item["latitude"] = latitude
+    place_url = str(place.get("place_url") or "").strip()
+    if place_url and place_url.lower() not in {"nan", "<na>"}:
+        item["place_url"] = place_url
     return item
 
 
@@ -241,7 +244,12 @@ def build_arrival_recommendations(
     return recommendations
 
 
-def predict_festival_and_nearby(festival: dict, nearby_places: pd.DataFrame) -> dict:
+def predict_festival_and_nearby(
+    festival: dict,
+    nearby_places: pd.DataFrame,
+    *,
+    include_route_candidates: bool = False,
+) -> dict:
     festival = normalize_festival_period(festival)
     validate_supported_festival(
         str(festival["festival_id"]),
@@ -333,6 +341,8 @@ def predict_festival_and_nearby(festival: dict, nearby_places: pd.DataFrame) -> 
             item["nearby_1km_category_congestion"] = (
                 build_nearby_category_congestion(nearby_items)
             )
+            if include_route_candidates:
+                item["_route_candidates"] = nearby_items
         predictions.append(item)
 
     return {

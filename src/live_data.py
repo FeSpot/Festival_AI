@@ -67,6 +67,7 @@ NEARBY_PLACE_COLUMNS = [
     "distance_m",
     "map_x",
     "map_y",
+    "place_url",
 ]
 
 
@@ -241,6 +242,9 @@ def _normalize_nearby_places(places: pd.DataFrame) -> pd.DataFrame:
         if coordinate not in result:
             result[coordinate] = pd.NA
         result[coordinate] = pd.to_numeric(result[coordinate], errors="coerce")
+    if "place_url" not in result:
+        result["place_url"] = ""
+    result["place_url"] = result["place_url"].fillna("").astype(str).str.strip()
     return result[NEARBY_PLACE_COLUMNS].head(MAX_NEARBY_PLACES)
 
 
@@ -333,7 +337,17 @@ def _merge_nearby_places(*frames: pd.DataFrame) -> pd.DataFrame:
     result["_dedupe_name"] = (
         result["place_name"].astype(str).str.replace(r"\s+", "", regex=True).str.lower()
     )
+    if "place_url" not in result:
+        result["place_url"] = ""
+    result["place_url"] = result["place_url"].fillna("").astype(str).str.strip()
+    result["_merged_place_url"] = result.groupby("_dedupe_name")[
+        "place_url"
+    ].transform(
+        lambda values: next((value for value in values if value), "")
+    )
     result = result.sort_values("distance_m").drop_duplicates("_dedupe_name")
+    result["place_url"] = result["_merged_place_url"]
+    result = result.drop(columns="_merged_place_url")
     return result.drop(columns="_dedupe_name").head(MAX_NEARBY_PLACES)
 
 

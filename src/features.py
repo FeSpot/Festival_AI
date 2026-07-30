@@ -353,6 +353,8 @@ def build_nearby_place_prediction_rows(
         temp["distance_m"] = float(distance) if _has_value(distance) else 500.0
         temp["map_x"] = place.get("map_x")
         temp["map_y"] = place.get("map_y")
+        place_url = place.get("place_url")
+        temp["place_url"] = str(place_url).strip() if _has_value(place_url) else ""
         temp["expected_total_visitors"] = int(festival.get("expected_total_visitors", 50000))
         temp["main_event_hour"] = int(festival.get("main_event_hour", 19))
         temp["is_main_event_time"] = (temp["hour"] == temp["main_event_hour"]).astype(int)

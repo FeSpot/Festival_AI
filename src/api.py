@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -57,6 +59,11 @@ class NearbyPlace(BaseModel):
         description="장소 위도",
         json_schema_extra={"example": 35.1631},
     )
+    place_url: str | None = Field(
+        default=None,
+        description="최신 장소 정보를 확인할 수 있는 지도 상세 링크",
+        json_schema_extra={"example": "https://place.map.kakao.com/1"},
+    )
 
 
 class HourlyWeather(BaseModel):
@@ -90,6 +97,32 @@ class HourlyWeather(BaseModel):
         if self.date and self.hour is not None:
             return self
         raise ValueError("weather_by_hour 항목은 timestamp 또는 date+hour가 필요합니다.")
+
+
+class VisitPlanSelection(BaseModel):
+    """주차·대중교통은 단일 선택, 음식점·카페는 복수 선택합니다."""
+
+    arrival_mode: Literal["parking", "public_transport"] | None = Field(
+        default=None,
+        description="주차장과 대중교통 중 하나만 선택할 수 있습니다.",
+        json_schema_extra={"example": "public_transport"},
+    )
+    stops: list[Literal["restaurant", "cafe"]] = Field(
+        default_factory=list,
+        max_length=2,
+        description="음식점과 카페는 동시에 선택할 수 있습니다.",
+        json_schema_extra={"example": ["restaurant", "cafe"]},
+    )
+
+    @field_validator("stops")
+    @classmethod
+    def reject_duplicate_stops(
+        cls,
+        value: list[Literal["restaurant", "cafe"]],
+    ) -> list[Literal["restaurant", "cafe"]]:
+        if len(value) != len(set(value)):
+            raise ValueError("음식점과 카페는 각각 한 번만 선택할 수 있습니다.")
+        return value
 
 
 class PredictionRequest(BaseModel):
@@ -210,6 +243,7 @@ class TimePredictionRequest(BaseModel):
         default=False,
         description="최신 외부 데이터를 다시 조회할지 여부입니다.",
     )
+    visit_plan: VisitPlanSelection | None = None
 
     @field_validator("festival_id")
     @classmethod
@@ -249,6 +283,7 @@ class DatePredictionRequest(BaseModel):
         default=False,
         description="최신 외부 데이터를 다시 조회할지 여부입니다.",
     )
+    visit_plan: VisitPlanSelection | None = None
 
     @field_validator("festival_name")
     @classmethod
@@ -268,9 +303,142 @@ class DatePredictionRequest(BaseModel):
         return parse_festival_date(value, "date").strftime("%Y-%m-%d")
 
 
+ROUTE_CATEGORY_SETTINGS = {
+    "parking": {
+        "label": "주차장",
+        "aliases": ("주차", "주차장", "parking", "pk6"),
+    },
+    "public_transport": {
+        "label": "대중교통",
+        "aliases": (
+            "교통",
+            "대중교통",
+            "지하철",
+            "도시철도",
+            "버스",
+            "subway",
+            "station",
+            "transport",
+            "sw8",
+        ),
+    },
+    "restaurant": {
+        "label": "음식점",
+        "aliases": ("음식", "음식점", "restaurant", "fd6"),
+    },
+    "cafe": {
+        "label": "카페",
+        "aliases": ("카페", "cafe", "ce7"),
+    },
+}
+
+
+def _matches_route_category(category: object, aliases: tuple[str, ...]) -> bool:
+    normalized = str(category or "").strip().lower()
+    return any(alias in normalized for alias in aliases)
+
+
+def _route_place_payload(place: dict) -> dict:
+    allowed_fields = (
+        "place_name",
+        "category",
+        "distance_m",
+        "score",
+        "level",
+        "longitude",
+        "latitude",
+        "place_url",
+    )
+    return {
+        field: place[field]
+        for field in allowed_fields
+        if field in place
+    }
+
+
+def _build_recommended_route(
+    selection: VisitPlanSelection,
+    candidates: list[dict],
+    *,
+    date: str,
+    time: str,
+) -> dict:
+    purposes = []
+    if selection.arrival_mode:
+        purposes.append(selection.arrival_mode)
+    purposes.extend(selection.stops)
+
+    steps = []
+    for purpose in purposes:
+        settings = ROUTE_CATEGORY_SETTINGS[purpose]
+        matched = [
+            item
+            for item in candidates
+            if _matches_route_category(
+                item.get("category"),
+                settings["aliases"],
+            )
+        ]
+        matched.sort(
+            key=lambda item: (
+                float(item.get("score", 100)),
+                float(item.get("distance_m", MAX_NEARBY_DISTANCE_M)),
+            )
+        )
+        steps.append(
+            {
+                "purpose": purpose,
+                "label": settings["label"],
+                "status": "available" if matched else "unavailable",
+                "place": (
+                    _route_place_payload(matched[0])
+                    if matched
+                    else None
+                ),
+            }
+        )
+
+    return {
+        "basis": {"date": date, "time": time},
+        "operating_hours_used": False,
+        "ranking": ["lower_congestion", "shorter_distance"],
+        "steps": steps,
+    }
+
+
 @app.get("/")
 def root() -> dict:
     return {"message": "Festival Congestion AI 서버가 실행 중입니다."}
+
+
+@app.get("/visit-plan/options")
+def visit_plan_options() -> dict:
+    return {
+        "operating_hours_used": False,
+        "recommendation_criteria": ["congestion", "distance"],
+        "groups": [
+            {
+                "id": "arrival_mode",
+                "label": "이동 방법",
+                "selection_type": "single",
+                "required": False,
+                "options": [
+                    {"value": "parking", "label": "주차장"},
+                    {"value": "public_transport", "label": "대중교통"},
+                ],
+            },
+            {
+                "id": "stops",
+                "label": "방문 장소",
+                "selection_type": "multiple",
+                "required": False,
+                "options": [
+                    {"value": "restaurant", "label": "음식점"},
+                    {"value": "cafe", "label": "카페"},
+                ],
+            },
+        ],
+    }
 
 
 @app.post("/predict")
@@ -333,7 +501,11 @@ def predict_at_time(request: TimePredictionRequest) -> dict:
             ),
         )
 
-    prediction = predict_festival_and_nearby(festival, nearby_places)
+    prediction = predict_festival_and_nearby(
+        festival,
+        nearby_places,
+        include_route_candidates=request.visit_plan is not None,
+    )
     requested_slot = next(
         (
             slot
@@ -349,7 +521,7 @@ def predict_at_time(request: TimePredictionRequest) -> dict:
             detail="요청한 날짜와 시간대의 예측 결과를 생성할 수 없습니다.",
         )
 
-    return {
+    result = {
         "festival_id": request.festival_id,
         "festival_name": prediction["festival_name"],
         "date": request.date,
@@ -363,6 +535,15 @@ def predict_at_time(request: TimePredictionRequest) -> dict:
         ),
         "data_metadata": metadata,
     }
+    if request.visit_plan is not None:
+        result["selected_visit_plan"] = request.visit_plan.model_dump()
+        result["recommended_route"] = _build_recommended_route(
+            request.visit_plan,
+            requested_slot.get("_route_candidates", []),
+            date=request.date,
+            time=request.time,
+        )
+    return result
 
 
 @app.post("/predict/date")
@@ -390,7 +571,11 @@ def predict_at_date(request: DatePredictionRequest) -> dict:
             ),
         )
 
-    prediction = predict_festival_and_nearby(festival, nearby_places)
+    prediction = predict_festival_and_nearby(
+        festival,
+        nearby_places,
+        include_route_candidates=request.visit_plan is not None,
+    )
     recommendation = next(
         (
             item
@@ -418,7 +603,7 @@ def predict_at_date(request: DatePredictionRequest) -> dict:
         for slot in hourly_slots
     ]
 
-    return {
+    result = {
         "festival_id": festival_id,
         "festival_name": prediction["festival_name"],
         "date": request.date,
@@ -432,3 +617,26 @@ def predict_at_date(request: DatePredictionRequest) -> dict:
         "hourly_congestion": hourly_congestion,
         "data_metadata": metadata,
     }
+    if request.visit_plan is not None:
+        recommended_slot = next(
+            (
+                slot
+                for slot in hourly_slots
+                if slot["time"].startswith(
+                    recommendation["recommended_arrival_time"]
+                )
+            ),
+            None,
+        )
+        result["selected_visit_plan"] = request.visit_plan.model_dump()
+        result["recommended_route"] = _build_recommended_route(
+            request.visit_plan,
+            (
+                recommended_slot.get("_route_candidates", [])
+                if recommended_slot
+                else []
+            ),
+            date=request.date,
+            time=recommendation["recommended_arrival_time"],
+        )
+    return result

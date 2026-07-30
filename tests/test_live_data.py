@@ -146,6 +146,7 @@ def test_merge_nearby_places_deduplicates_and_keeps_closest():
                 "distance_m": 120,
                 "map_x": 129.1,
                 "map_y": 35.1,
+                "place_url": "https://place.map.kakao.com/1",
             },
             {
                 "place_name": "센텀 편의점",
@@ -162,3 +163,41 @@ def test_merge_nearby_places_deduplicates_and_keeps_closest():
     assert list(result["place_name"]) == ["센텀 편의점", "센텀카페"]
     assert list(result["distance_m"]) == [80, 120]
     assert list(result["map_x"]) == [129.2, 129.1]
+    assert result.loc[result["place_name"] == "센텀카페", "place_url"].item() == (
+        "https://place.map.kakao.com/1"
+    )
+
+
+def test_merge_nearby_places_keeps_map_url_from_duplicate_source():
+    closest_without_url = pd.DataFrame(
+        [
+            {
+                "place_name": "중복 식당",
+                "category": "음식",
+                "distance_m": 100,
+                "map_x": 129.1,
+                "map_y": 35.1,
+            }
+        ]
+    )
+    farther_with_url = pd.DataFrame(
+        [
+            {
+                "place_name": "중복식당",
+                "category": "음식",
+                "distance_m": 110,
+                "map_x": 129.1,
+                "map_y": 35.1,
+                "place_url": "https://place.map.kakao.com/2",
+            }
+        ]
+    )
+
+    result = live_data._merge_nearby_places(
+        closest_without_url,
+        farther_with_url,
+    )
+
+    assert len(result) == 1
+    assert result.iloc[0]["distance_m"] == 100
+    assert result.iloc[0]["place_url"] == "https://place.map.kakao.com/2"
