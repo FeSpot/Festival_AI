@@ -63,6 +63,13 @@ def test_route_uses_low_congestion_then_short_distance_without_hours():
             "distance_m": 300,
             "score": 20,
             "level": "여유",
+            "measurement_type": "observed",
+            "source": "bisco_parking_info_v2",
+            "confidence": "high",
+            "observed_at": "2026-08-07T16:05:00+09:00",
+            "freshness_seconds": 120,
+            "available_spaces": 80,
+            "capacity": 100,
         },
         {
             "place_name": "가까운 식당",
@@ -106,3 +113,8 @@ def test_route_uses_low_congestion_then_short_distance_without_hours():
         for step in route["steps"]
         for key in (step["place"] or {})
     )
+    parking = route["steps"][0]["place"]
+    assert parking["measurement_type"] == "observed"
+    assert parking["source"] == "bisco_parking_info_v2"
+    assert parking["available_spaces"] == 80
+    assert parking["capacity"] == 100

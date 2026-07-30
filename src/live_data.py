@@ -13,7 +13,7 @@ import pandas as pd
 import requests
 
 try:
-    from .collect_kakao import search_kakao_nearby
+    from .collect_kakao import haversine_distance_m, search_kakao_nearby
     from .collect_tourapi import get_location_based_places, keep_supported_festivals, search_festivals
     from .config import (
         CACHE_DIR,
@@ -21,15 +21,24 @@ try:
         LIVE_DATA_CACHE_HOURS,
         MAX_NEARBY_DISTANCE_M,
         MAX_NEARBY_PLACES,
+        PARKING_LIVE_CACHE_MINUTES,
+        PARKING_PORTAL_FALLBACK_ENABLED,
+        PARKING_SERVICE_KEY,
+        PARKING_STALE_MINUTES,
         PUBLIC_DATA_SERVICE_KEY,
         RAW_DIR,
         SUPPORTED_FESTIVALS,
         TOUR_API_KEY,
     )
     from .features import normalize_festival_period
+    from .parking_live import (
+        fetch_best_effort_live_parking,
+        fetch_official_live_parking,
+        fetch_public_portal_live_parking,
+    )
     from .predict import load_nearby_places_for_festival
 except ImportError:
-    from collect_kakao import search_kakao_nearby
+    from collect_kakao import haversine_distance_m, search_kakao_nearby
     from collect_tourapi import get_location_based_places, keep_supported_festivals, search_festivals
     from config import (
         CACHE_DIR,
@@ -37,12 +46,21 @@ except ImportError:
         LIVE_DATA_CACHE_HOURS,
         MAX_NEARBY_DISTANCE_M,
         MAX_NEARBY_PLACES,
+        PARKING_LIVE_CACHE_MINUTES,
+        PARKING_PORTAL_FALLBACK_ENABLED,
+        PARKING_SERVICE_KEY,
+        PARKING_STALE_MINUTES,
         PUBLIC_DATA_SERVICE_KEY,
         RAW_DIR,
         SUPPORTED_FESTIVALS,
         TOUR_API_KEY,
     )
     from features import normalize_festival_period
+    from parking_live import (
+        fetch_best_effort_live_parking,
+        fetch_official_live_parking,
+        fetch_public_portal_live_parking,
+    )
     from predict import load_nearby_places_for_festival
 
 
@@ -101,7 +119,12 @@ def _write_cache(festival_id: str, kind: str, data: Any, fetched_at: datetime) -
     )
 
 
-def _cache_is_fresh(cache: dict[str, Any] | None, now: datetime) -> bool:
+def _cache_is_fresh(
+    cache: dict[str, Any] | None,
+    now: datetime,
+    *,
+    max_age: timedelta | None = None,
+) -> bool:
     if not cache or not cache.get("fetched_at"):
         return False
     try:
@@ -113,7 +136,8 @@ def _cache_is_fresh(cache: dict[str, Any] | None, now: datetime) -> bool:
     if fetched_at.tzinfo is None and now.tzinfo is not None:
         now = now.replace(tzinfo=None)
     age = now - fetched_at
-    return timedelta(0) <= age <= timedelta(hours=LIVE_DATA_CACHE_HOURS)
+    allowed_age = max_age or timedelta(hours=LIVE_DATA_CACHE_HOURS)
+    return timedelta(0) <= age <= allowed_age
 
 
 def _metadata(
@@ -245,7 +269,7 @@ def _normalize_nearby_places(places: pd.DataFrame) -> pd.DataFrame:
     if "place_url" not in result:
         result["place_url"] = ""
     result["place_url"] = result["place_url"].fillna("").astype(str).str.strip()
-    return result[NEARBY_PLACE_COLUMNS].head(MAX_NEARBY_PLACES)
+    return result[NEARBY_PLACE_COLUMNS].reset_index(drop=True)
 
 
 def get_live_nearby_places(
@@ -298,12 +322,27 @@ def get_live_nearby_places(
 
 
 def get_kakao_nearby_places(
+    festival_id: str,
     festival: dict[str, Any],
     *,
     now: datetime | None = None,
+    force_refresh: bool = False,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
     """카카오 Local API에서 축제장 주변 장소를 조회합니다."""
     now = now or datetime.now()
+    cache = _read_cache(festival_id, "kakao_nearby")
+    if (
+        not force_refresh
+        and _cache_is_fresh(cache, now)
+        and isinstance(cache.get("data"), list)
+    ):
+        return _normalize_nearby_places(
+            pd.DataFrame(cache["data"])
+        ), _metadata(
+            "kakao_local_search_cache",
+            fetched_at=cache.get("fetched_at"),
+            is_cached=True,
+        )
     if not KAKAO_REST_API_KEY:
         return pd.DataFrame(columns=NEARBY_PLACE_COLUMNS), _metadata(
             "kakao_not_configured",
@@ -311,22 +350,39 @@ def get_kakao_nearby_places(
         )
     try:
         places = search_kakao_nearby(festival)
-        return _normalize_nearby_places(places), _metadata(
+        places = _normalize_nearby_places(places)
+        _write_cache(
+            festival_id,
+            "kakao_nearby",
+            places.to_dict(orient="records"),
+            now,
+        )
+        return places, _metadata(
             "kakao_local_search",
             fetched_at=now.isoformat(),
         )
     except requests.HTTPError as exc:
         status_code = getattr(exc.response, "status_code", None)
         status_text = f" HTTP {status_code}" if status_code else ""
-        return pd.DataFrame(columns=NEARBY_PLACE_COLUMNS), _metadata(
+        unavailable = _metadata(
             "kakao_unavailable",
             note=f"카카오 Local API 인증 또는 요청에 실패했습니다.{status_text}",
         )
     except (RuntimeError, ValueError, requests.RequestException):
-        return pd.DataFrame(columns=NEARBY_PLACE_COLUMNS), _metadata(
+        unavailable = _metadata(
             "kakao_unavailable",
             note="카카오 장소 조회에 실패해 다른 장소 데이터만 사용했습니다.",
         )
+    if cache and isinstance(cache.get("data"), list):
+        return _normalize_nearby_places(
+            pd.DataFrame(cache["data"])
+        ), _metadata(
+            "kakao_local_search_cache",
+            fetched_at=cache.get("fetched_at"),
+            is_cached=True,
+            note="카카오 장소 갱신에 실패하여 이전 값을 사용했습니다.",
+        )
+    return pd.DataFrame(columns=NEARBY_PLACE_COLUMNS), unavailable
 
 
 def _merge_nearby_places(*frames: pd.DataFrame) -> pd.DataFrame:
@@ -337,18 +393,365 @@ def _merge_nearby_places(*frames: pd.DataFrame) -> pd.DataFrame:
     result["_dedupe_name"] = (
         result["place_name"].astype(str).str.replace(r"\s+", "", regex=True).str.lower()
     )
+    for coordinate in ("map_x", "map_y"):
+        if coordinate not in result:
+            result[coordinate] = pd.NA
+        result[coordinate] = pd.to_numeric(result[coordinate], errors="coerce")
+    has_coordinates = result["map_x"].notna() & result["map_y"].notna()
+    result["_dedupe_coordinate"] = ""
+    result.loc[has_coordinates, "_dedupe_coordinate"] = (
+        result.loc[has_coordinates, "map_x"].round(5).astype(str)
+        + ":"
+        + result.loc[has_coordinates, "map_y"].round(5).astype(str)
+    )
+    result["_dedupe_key"] = (
+        result["_dedupe_name"] + "|" + result["_dedupe_coordinate"]
+    )
     if "place_url" not in result:
         result["place_url"] = ""
     result["place_url"] = result["place_url"].fillna("").astype(str).str.strip()
-    result["_merged_place_url"] = result.groupby("_dedupe_name")[
+    result["_merged_place_url"] = result.groupby("_dedupe_key")[
         "place_url"
     ].transform(
         lambda values: next((value for value in values if value), "")
     )
-    result = result.sort_values("distance_m").drop_duplicates("_dedupe_name")
+    result = result.sort_values("distance_m").drop_duplicates("_dedupe_key")
+
+    # 좌표가 없는 같은 이름의 TourAPI/CSV 행은 좌표가 있는 장소가 있으면
+    # 그 장소의 보조 정보로 간주합니다. 좌표가 서로 다른 동명 장소는 유지합니다.
+    coordinate_names = set(
+        result.loc[
+            result["_dedupe_coordinate"].ne(""),
+            "_dedupe_name",
+        ]
+    )
+    result = result[
+        result["_dedupe_coordinate"].ne("")
+        | ~result["_dedupe_name"].isin(coordinate_names)
+    ]
     result["place_url"] = result["_merged_place_url"]
-    result = result.drop(columns="_merged_place_url")
-    return result.drop(columns="_dedupe_name").head(MAX_NEARBY_PLACES)
+    result = result.drop(
+        columns=[
+            "_merged_place_url",
+            "_dedupe_name",
+            "_dedupe_coordinate",
+            "_dedupe_key",
+        ]
+    )
+    return result.sort_values("distance_m").reset_index(drop=True)
+
+
+def _refresh_parking_freshness(
+    records: list[dict[str, Any]],
+    now: datetime,
+) -> list[dict[str, Any]]:
+    refreshed = []
+    stale_after_seconds = PARKING_STALE_MINUTES * 60
+    for record in records:
+        item = dict(record)
+        updated_text = str(item.get("updated_at") or "").strip()
+        try:
+            updated_at = datetime.fromisoformat(updated_text)
+        except ValueError:
+            updated_at = None
+        if updated_at is None:
+            item["age_seconds"] = None
+            item["freshness"] = "unknown"
+            item["is_fresh"] = False
+        else:
+            current = now
+            if updated_at.tzinfo is not None and current.tzinfo is None:
+                current = current.replace(tzinfo=updated_at.tzinfo)
+            elif updated_at.tzinfo is None and current.tzinfo is not None:
+                updated_at = updated_at.replace(tzinfo=current.tzinfo)
+            age_seconds = (current - updated_at).total_seconds()
+            item["age_seconds"] = max(0, round(age_seconds))
+            item["freshness"] = (
+                "fresh"
+                if -60 <= age_seconds <= stale_after_seconds
+                else "stale"
+            )
+            item["is_fresh"] = item["freshness"] == "fresh"
+        refreshed.append(item)
+    return refreshed
+
+
+def _parking_metadata(
+    records: list[dict[str, Any]],
+    *,
+    is_cached: bool,
+    fetched_at: str | None = None,
+    note: str | None = None,
+) -> dict[str, Any]:
+    sources = sorted(
+        {
+            str(item.get("source"))
+            for item in records
+            if item.get("source")
+        }
+    )
+    metadata: dict[str, Any] = {
+        "source": (
+            sources[0]
+            if len(sources) == 1
+            else "mixed"
+            if sources
+            else "none"
+        ),
+        "sources": sources,
+        "record_count": len(records),
+        "fresh_count": sum(bool(item.get("is_fresh")) for item in records),
+        "is_available": bool(records),
+        "is_cached": is_cached,
+        "is_estimated": False,
+    }
+    if fetched_at:
+        metadata["fetched_at"] = fetched_at
+    if note:
+        metadata["note"] = note
+    return metadata
+
+
+def get_live_parking(
+    festival_id: str,
+    *,
+    now: datetime | None = None,
+    force_refresh: bool = False,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """공식 API 우선, 공개 포털 fallback 순으로 주차 현황을 조회합니다."""
+    now = now or datetime.now()
+    cache = _read_cache(festival_id, "parking_live")
+    cache_age = timedelta(minutes=PARKING_LIVE_CACHE_MINUTES)
+    if (
+        not force_refresh
+        and _cache_is_fresh(cache, now, max_age=cache_age)
+        and isinstance(cache.get("data"), list)
+    ):
+        records = _refresh_parking_freshness(list(cache["data"]), now)
+        return records, _parking_metadata(
+            records,
+            is_cached=True,
+            fetched_at=cache.get("fetched_at"),
+        )
+
+    fresh_for = timedelta(minutes=PARKING_STALE_MINUTES)
+    if PARKING_SERVICE_KEY and PARKING_PORTAL_FALLBACK_ENABLED:
+        records = fetch_best_effort_live_parking(
+            PARKING_SERVICE_KEY,
+            now=now,
+            fresh_for=fresh_for,
+        )
+    elif PARKING_SERVICE_KEY:
+        records = fetch_official_live_parking(
+            PARKING_SERVICE_KEY,
+            now=now,
+            fresh_for=fresh_for,
+        )
+    elif PARKING_PORTAL_FALLBACK_ENABLED:
+        records = fetch_public_portal_live_parking(
+            now=now,
+            fresh_for=fresh_for,
+        )
+    else:
+        records = []
+
+    if records:
+        _write_cache(festival_id, "parking_live", records, now)
+        return records, _parking_metadata(
+            records,
+            is_cached=False,
+            fetched_at=now.isoformat(),
+            note=(
+                "공개 주차포털 fallback은 운영 계약이 보장되지 않습니다."
+                if any(
+                    item.get("source") == "bisco_public_portal"
+                    for item in records
+                )
+                else None
+            ),
+        )
+
+    if cache and isinstance(cache.get("data"), list):
+        cached_records = _refresh_parking_freshness(list(cache["data"]), now)
+        return cached_records, _parking_metadata(
+            cached_records,
+            is_cached=True,
+            fetched_at=cache.get("fetched_at"),
+            note="주차 현황 갱신에 실패하여 이전 값을 사용했습니다.",
+        )
+
+    return [], _parking_metadata(
+        [],
+        is_cached=False,
+        note="사용 가능한 실시간 주차 데이터가 없습니다.",
+    )
+
+
+def _is_parking_category(value: object) -> bool:
+    normalized = str(value or "").strip().lower()
+    return any(alias in normalized for alias in ("주차", "parking", "pk6"))
+
+
+def _parking_name_keys(value: object) -> set[str]:
+    normalized = re.sub(
+        r"[^0-9a-z가-힣]",
+        "",
+        str(value or "").strip().lower(),
+    )
+    if not normalized:
+        return set()
+    simplified = re.sub(r"(공영)?주차장$", "", normalized)
+    return {key for key in (normalized, simplified) if len(key) >= 2}
+
+
+def _valid_coordinate(value: object, *, latitude: bool) -> float | None:
+    try:
+        coordinate = float(value)
+    except (TypeError, ValueError):
+        return None
+    limit = 90 if latitude else 180
+    if not math.isfinite(coordinate) or not -limit <= coordinate <= limit:
+        return None
+    return coordinate
+
+
+def _parking_record_distance(
+    record: dict[str, Any],
+    festival: dict[str, Any],
+) -> float | None:
+    latitude = _valid_coordinate(record.get("latitude"), latitude=True)
+    longitude = _valid_coordinate(record.get("longitude"), latitude=False)
+    if latitude is None or longitude is None:
+        return None
+    return haversine_distance_m(
+        float(festival["map_y"]),
+        float(festival["map_x"]),
+        latitude,
+        longitude,
+    )
+
+
+def _matching_parking_index(
+    nearby: pd.DataFrame,
+    record: dict[str, Any],
+) -> int | None:
+    if nearby.empty:
+        return None
+    parking_indexes = [
+        index
+        for index, row in nearby.iterrows()
+        if _is_parking_category(row.get("category"))
+    ]
+    if not parking_indexes:
+        return None
+
+    latitude = _valid_coordinate(record.get("latitude"), latitude=True)
+    longitude = _valid_coordinate(record.get("longitude"), latitude=False)
+    if latitude is not None and longitude is not None:
+        coordinate_matches = []
+        for index in parking_indexes:
+            row_latitude = _valid_coordinate(
+                nearby.at[index, "map_y"],
+                latitude=True,
+            )
+            row_longitude = _valid_coordinate(
+                nearby.at[index, "map_x"],
+                latitude=False,
+            )
+            if row_latitude is None or row_longitude is None:
+                continue
+            distance = haversine_distance_m(
+                latitude,
+                longitude,
+                row_latitude,
+                row_longitude,
+            )
+            if distance <= 150:
+                coordinate_matches.append((distance, index))
+        if coordinate_matches:
+            return min(coordinate_matches)[1]
+
+    record_keys = _parking_name_keys(record.get("parking_name"))
+    if not record_keys:
+        return None
+    name_matches = [
+        index
+        for index in parking_indexes
+        if record_keys & _parking_name_keys(nearby.at[index, "place_name"])
+    ]
+    return name_matches[0] if len(name_matches) == 1 else None
+
+
+def attach_live_parking_to_nearby(
+    nearby: pd.DataFrame,
+    parking_records: list[dict[str, Any]],
+    festival: dict[str, Any],
+) -> tuple[pd.DataFrame, int, int]:
+    """1km 주차 장소에 실시간 점유값을 붙이고 좌표가 있으면 신규 추가합니다."""
+    result = nearby.copy()
+    matched_count = 0
+    added_count = 0
+
+    for record in parking_records:
+        distance_m = _parking_record_distance(record, festival)
+        if distance_m is not None and distance_m > MAX_NEARBY_DISTANCE_M:
+            continue
+
+        matched_index = _matching_parking_index(result, record)
+        if matched_index is None and distance_m is not None:
+            matched_index = len(result)
+            new_row = pd.DataFrame(
+                [
+                    {
+                        "place_name": (
+                            record.get("parking_name")
+                            or "공영주차장"
+                        ),
+                        "category": "주차",
+                        "distance_m": round(distance_m, 1),
+                        "map_x": record.get("longitude"),
+                        "map_y": record.get("latitude"),
+                        "address": record.get("address", ""),
+                        "place_url": record.get("source_url", ""),
+                    }
+                ]
+            )
+            result = (
+                new_row
+                if result.empty
+                else pd.concat([result, new_row], ignore_index=True)
+            )
+            added_count += 1
+        elif matched_index is None:
+            continue
+        else:
+            matched_count += 1
+
+        values = {
+            "parking_id": record.get("parking_id"),
+            "live_congestion_score": record.get("occupancy_score"),
+            "live_congestion_level": record.get("congestion_level"),
+            "live_congestion_source": record.get("source"),
+            "live_observed_at": record.get("updated_at"),
+            "live_is_fresh": bool(record.get("is_fresh")),
+            "live_age_seconds": record.get("age_seconds"),
+            "live_confidence": (
+                "high"
+                if record.get("source") == "bisco_parking_info_v2"
+                else "medium"
+            ),
+            "parking_occupied": record.get("parking_count"),
+            "parking_available": record.get("available_count"),
+            "parking_capacity": record.get("max_count"),
+        }
+        for field, value in values.items():
+            result.at[matched_index, field] = value
+
+    return (
+        result.sort_values("distance_m", kind="stable").reset_index(drop=True),
+        matched_count,
+        added_count,
+    )
 
 
 def lat_lon_to_kma_grid(latitude: float, longitude: float) -> tuple[int, int]:
@@ -564,8 +967,27 @@ def build_live_prediction_input(
         now=now,
         force_refresh=force_refresh,
     )
-    kakao_nearby, kakao_meta = get_kakao_nearby_places(festival, now=now)
+    kakao_nearby, kakao_meta = get_kakao_nearby_places(
+        festival_id,
+        festival,
+        now=now,
+        force_refresh=force_refresh,
+    )
     nearby = _merge_nearby_places(nearby, kakao_nearby)
+    parking_records, parking_meta = get_live_parking(
+        festival_id,
+        now=now,
+        force_refresh=force_refresh,
+    )
+    nearby, parking_matched_count, parking_added_count = (
+        attach_live_parking_to_nearby(
+            nearby,
+            parking_records,
+            festival,
+        )
+    )
+    parking_meta["matched_count"] = parking_matched_count
+    parking_meta["added_with_coordinates_count"] = parking_added_count
     weather, weather_meta = get_live_weather(
         festival_id,
         festival,
@@ -577,7 +999,7 @@ def build_live_prediction_input(
     metadata = {
         "festival": festival_meta,
         "nearby_places": {
-            "source": "tourapi_and_kakao",
+            "source": "tourapi_kakao_and_parking",
             "is_cached": bool(nearby_meta.get("is_cached")),
             "is_estimated": False,
             "count": len(nearby),
@@ -586,6 +1008,7 @@ def build_live_prediction_input(
                 "kakao": kakao_meta,
             },
         },
+        "parking_live": parking_meta,
         "weather": weather_meta,
         "expected_total_visitors": _metadata(
             "festival_master_estimate",

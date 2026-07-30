@@ -100,7 +100,7 @@ def test_prediction_request_rejects_too_many_nearby_places():
     payload = dict(BASE_REQUEST)
     payload["nearby_places"] = [
         {"place_name": f"장소 {index}", "category": "기타", "distance_m": index}
-        for index in range(101)
+        for index in range(1001)
     ]
 
     with pytest.raises(ValidationError):

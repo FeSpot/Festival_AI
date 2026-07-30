@@ -348,6 +348,14 @@ def _route_place_payload(place: dict) -> dict:
         "longitude",
         "latitude",
         "place_url",
+        "measurement_type",
+        "source",
+        "confidence",
+        "observed_at",
+        "freshness_seconds",
+        "occupied_spaces",
+        "available_spaces",
+        "capacity",
     )
     return {
         field: place[field]
@@ -464,7 +472,11 @@ def predict_auto(request: AutoPredictionRequest) -> dict:
         request.festival_id,
         force_refresh=request.force_refresh,
     )
-    result = predict_festival_and_nearby(festival, nearby_places)
+    result = predict_festival_and_nearby(
+        festival,
+        nearby_places,
+        max_nearby_places=None,
+    )
     result["data_metadata"] = metadata
     return result
 
@@ -505,6 +517,10 @@ def predict_at_time(request: TimePredictionRequest) -> dict:
         festival,
         nearby_places,
         include_route_candidates=request.visit_plan is not None,
+        include_all_nearby=True,
+        target_date=request.date,
+        target_hour=requested_hour,
+        max_nearby_places=None,
     )
     requested_slot = next(
         (
@@ -575,6 +591,7 @@ def predict_at_date(request: DatePredictionRequest) -> dict:
         festival,
         nearby_places,
         include_route_candidates=request.visit_plan is not None,
+        max_nearby_places=None,
     )
     recommendation = next(
         (

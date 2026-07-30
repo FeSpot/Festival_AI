@@ -25,7 +25,7 @@ def test_groups_restaurants_cafes_and_parking_lots():
         _place("편의점 A", "편의점", 30),
     ]
 
-    result = build_nearby_category_congestion(items)
+    result = build_nearby_category_congestion(items, place_limit=None)
 
     assert result["restaurants"]["category"] == "음식점"
     assert result["restaurants"]["place_count"] == 2
@@ -92,3 +92,15 @@ def test_nearby_summary_returns_information_missing_when_empty():
         "average_score": None,
         "level": "정보 없음",
     }
+
+
+def test_category_response_returns_all_matching_places():
+    items = [
+        _place(f"식당 {index}", "음식", index)
+        for index in range(25)
+    ]
+
+    result = build_nearby_category_congestion(items, place_limit=None)
+
+    assert result["restaurants"]["place_count"] == 25
+    assert len(result["restaurants"]["places"]) == 25

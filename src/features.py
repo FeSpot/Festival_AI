@@ -231,6 +231,25 @@ def add_time_features(df: pd.DataFrame) -> pd.DataFrame:
     return result
 
 
+def _filter_prediction_slots(
+    slots: pd.DataFrame,
+    *,
+    target_date: str | None = None,
+    target_hour: int | None = None,
+) -> pd.DataFrame:
+    """요청한 날짜·시간만 남겨 대량 장소 예측 행 생성을 줄입니다."""
+    result = slots
+    if target_date is not None:
+        normalized_date = parse_festival_date(
+            target_date,
+            "target_date",
+        ).strftime(ISO_DATE_FORMAT)
+        result = result[result["date"] == normalized_date]
+    if target_hour is not None:
+        result = result[result["hour"] == int(target_hour)]
+    return result.reset_index(drop=True)
+
+
 def apply_weather_by_hour(rows: pd.DataFrame, festival: dict) -> pd.DataFrame:
     """Apply per-date/hour weather overrides when a forecast list is provided."""
     result = rows.copy()
@@ -296,6 +315,9 @@ def apply_weather_by_hour(rows: pd.DataFrame, festival: dict) -> pd.DataFrame:
 def build_festival_prediction_rows(
     festival: dict,
     nearby_places: pd.DataFrame | None = None,
+    *,
+    target_date: str | None = None,
+    target_hour: int | None = None,
 ) -> pd.DataFrame:
     """축제장 내부 혼잡도 예측용 입력 데이터를 생성합니다."""
     festival = normalize_festival_period(festival)
@@ -305,7 +327,11 @@ def build_festival_prediction_rows(
         start_hour=int(festival.get("start_hour", 8)),
         end_hour=int(festival.get("end_hour", 24)),
     )
-    rows = add_time_features(slots)
+    rows = _filter_prediction_slots(
+        add_time_features(slots),
+        target_date=target_date,
+        target_hour=target_hour,
+    )
     rows["festival_id"] = festival["festival_id"]
     rows["festival_name"] = festival["festival_name"]
     rows["map_x"] = float(festival["map_x"])
@@ -331,6 +357,9 @@ def build_festival_prediction_rows(
 def build_nearby_place_prediction_rows(
     festival: dict,
     nearby_places: pd.DataFrame,
+    *,
+    target_date: str | None = None,
+    target_hour: int | None = None,
 ) -> pd.DataFrame:
     """반경 1km 주변 장소별 혼잡도 예측용 입력 데이터를 생성합니다."""
     festival = normalize_festival_period(festival)
@@ -340,7 +369,11 @@ def build_nearby_place_prediction_rows(
         start_hour=int(festival.get("start_hour", 8)),
         end_hour=int(festival.get("end_hour", 24)),
     )
-    slots = add_time_features(slots)
+    slots = _filter_prediction_slots(
+        add_time_features(slots),
+        target_date=target_date,
+        target_hour=target_hour,
+    )
 
     rows = []
     for _, place in nearby_places.iterrows():
@@ -355,6 +388,21 @@ def build_nearby_place_prediction_rows(
         temp["map_y"] = place.get("map_y")
         place_url = place.get("place_url")
         temp["place_url"] = str(place_url).strip() if _has_value(place_url) else ""
+        for field in (
+            "parking_id",
+            "live_congestion_score",
+            "live_congestion_level",
+            "live_congestion_source",
+            "live_observed_at",
+            "live_is_fresh",
+            "live_age_seconds",
+            "live_confidence",
+            "parking_occupied",
+            "parking_available",
+            "parking_capacity",
+        ):
+            value = place.get(field)
+            temp[field] = value if _has_value(value) else None
         temp["expected_total_visitors"] = int(festival.get("expected_total_visitors", 50000))
         temp["main_event_hour"] = int(festival.get("main_event_hour", 19))
         temp["is_main_event_time"] = (temp["hour"] == temp["main_event_hour"]).astype(int)

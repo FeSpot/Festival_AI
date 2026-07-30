@@ -77,6 +77,19 @@ def test_live_builder_uses_local_fallback_and_marks_estimates(
     monkeypatch.setattr(live_data, "TOUR_API_KEY", "")
     monkeypatch.setattr(live_data, "PUBLIC_DATA_SERVICE_KEY", "")
     monkeypatch.setattr(live_data, "KAKAO_REST_API_KEY", "")
+    monkeypatch.setattr(
+        live_data,
+        "get_live_parking",
+        lambda *_args, **_kwargs: (
+            [],
+            {
+                "source": "none",
+                "record_count": 0,
+                "fresh_count": 0,
+                "is_available": False,
+            },
+        ),
+    )
     monkeypatch.setattr(live_data, "load_local_festival", lambda _: dict(FESTIVAL))
     monkeypatch.setattr(
         live_data,
@@ -105,6 +118,7 @@ def test_live_builder_uses_local_fallback_and_marks_estimates(
     assert metadata["weather"]["source"] == "festival_default"
     assert metadata["weather"]["is_estimated"] is True
     assert metadata["expected_total_visitors"]["is_estimated"] is True
+    assert metadata["parking_live"]["record_count"] == 0
 
 
 def test_weather_cache_for_old_event_is_not_reused(monkeypatch, tmp_path):
@@ -132,6 +146,48 @@ def test_weather_cache_for_old_event_is_not_reused(monkeypatch, tmp_path):
 
     assert weather == []
     assert metadata["source"] == "festival_default"
+
+
+def test_kakao_nearby_uses_fresh_cache(monkeypatch, tmp_path):
+    calls = 0
+
+    def fake_search(_festival):
+        nonlocal calls
+        calls += 1
+        return pd.DataFrame(
+            [
+                {
+                    "place_name": "캐시 카페",
+                    "category": "카페",
+                    "distance_m": 100,
+                    "map_x": 128.9681,
+                    "map_y": 35.0465,
+                    "place_url": "https://place.map.kakao.com/cafe",
+                }
+            ]
+        )
+
+    monkeypatch.setattr(live_data, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(live_data, "KAKAO_REST_API_KEY", "test-key")
+    monkeypatch.setattr(live_data, "search_kakao_nearby", fake_search)
+
+    first, first_meta = live_data.get_kakao_nearby_places(
+        "busan_sea_festival",
+        FESTIVAL,
+        now=datetime(2026, 7, 23, 12),
+    )
+    second, second_meta = live_data.get_kakao_nearby_places(
+        "busan_sea_festival",
+        FESTIVAL,
+        now=datetime(2026, 7, 23, 13),
+    )
+
+    assert calls == 1
+    assert first.iloc[0]["place_name"] == "캐시 카페"
+    assert second.iloc[0]["place_name"] == "캐시 카페"
+    assert first_meta["source"] == "kakao_local_search"
+    assert second_meta["source"] == "kakao_local_search_cache"
+    assert second_meta["is_cached"] is True
 
 
 def test_merge_nearby_places_deduplicates_and_keeps_closest():
@@ -201,3 +257,141 @@ def test_merge_nearby_places_keeps_map_url_from_duplicate_source():
     assert len(result) == 1
     assert result.iloc[0]["distance_m"] == 100
     assert result.iloc[0]["place_url"] == "https://place.map.kakao.com/2"
+
+
+def test_merge_nearby_places_keeps_same_name_at_different_coordinates():
+    places = pd.DataFrame(
+        [
+            {
+                "place_name": "같은 상호",
+                "category": "음식",
+                "distance_m": 100,
+                "map_x": 129.1,
+                "map_y": 35.1,
+            },
+            {
+                "place_name": "같은상호",
+                "category": "음식",
+                "distance_m": 400,
+                "map_x": 129.2,
+                "map_y": 35.2,
+            },
+        ]
+    )
+
+    result = live_data._merge_nearby_places(places)
+
+    assert len(result) == 2
+    assert result["distance_m"].tolist() == [100, 400]
+
+
+def test_attach_live_parking_adds_coordinate_record_within_one_kilometer():
+    record = {
+        "parking_id": "P001",
+        "parking_name": "다대포 공영주차장",
+        "parking_count": 85,
+        "available_count": 15,
+        "max_count": 100,
+        "occupancy_score": 85.0,
+        "congestion_level": "매우 혼잡",
+        "updated_at": "2026-08-07T19:05:00+09:00",
+        "age_seconds": 120,
+        "is_fresh": True,
+        "source": "bisco_public_portal",
+        "source_url": "https://bsparking.bisco.or.kr/realtimeparking",
+        "latitude": 35.0465,
+        "longitude": 128.9681,
+    }
+
+    result, matched_count, added_count = (
+        live_data.attach_live_parking_to_nearby(
+            pd.DataFrame(columns=live_data.NEARBY_PLACE_COLUMNS),
+            [record],
+            FESTIVAL,
+        )
+    )
+
+    assert matched_count == 0
+    assert added_count == 1
+    assert result.iloc[0]["category"] == "주차"
+    assert result.iloc[0]["live_congestion_score"] == 85.0
+    assert result.iloc[0]["live_congestion_level"] == "매우 혼잡"
+    assert result.iloc[0]["live_is_fresh"]
+    assert result.iloc[0]["live_confidence"] == "medium"
+    assert result.iloc[0]["parking_available"] == 15
+    assert result.iloc[0]["distance_m"] <= 1000
+
+
+def test_attach_live_parking_matches_existing_parking_by_coordinate():
+    nearby = pd.DataFrame(
+        [
+            {
+                "place_name": "카카오 주차장 이름",
+                "category": "주차",
+                "distance_m": 100,
+                "map_x": 128.9681,
+                "map_y": 35.0465,
+                "place_url": "https://place.map.kakao.com/parking",
+            }
+        ]
+    )
+    record = {
+        "parking_id": "P002",
+        "parking_name": "공식 주차장 이름",
+        "parking_count": 20,
+        "available_count": 80,
+        "max_count": 100,
+        "occupancy_score": 20.0,
+        "congestion_level": "여유",
+        "updated_at": "2026-08-07T19:05:00+09:00",
+        "age_seconds": 60,
+        "is_fresh": True,
+        "source": "bisco_parking_info_v2",
+        "latitude": 35.0465,
+        "longitude": 128.9681,
+    }
+
+    result, matched_count, added_count = (
+        live_data.attach_live_parking_to_nearby(
+            nearby,
+            [record],
+            FESTIVAL,
+        )
+    )
+
+    assert len(result) == 1
+    assert matched_count == 1
+    assert added_count == 0
+    assert result.iloc[0]["place_url"].endswith("/parking")
+    assert result.iloc[0]["live_congestion_score"] == 20.0
+    assert result.iloc[0]["live_confidence"] == "high"
+
+
+def test_attach_live_parking_ignores_coordinate_record_outside_radius():
+    record = {
+        "parking_id": "P003",
+        "parking_name": "먼 주차장",
+        "parking_count": 10,
+        "available_count": 90,
+        "max_count": 100,
+        "occupancy_score": 10.0,
+        "congestion_level": "여유",
+        "updated_at": "2026-08-07T19:05:00+09:00",
+        "age_seconds": 60,
+        "is_fresh": True,
+        "source": "bisco_public_portal",
+        "latitude": 35.2,
+        "longitude": 129.2,
+    }
+
+    result, matched_count, added_count = (
+        live_data.attach_live_parking_to_nearby(
+            pd.DataFrame(columns=live_data.NEARBY_PLACE_COLUMNS),
+            [record],
+            FESTIVAL,
+        )
+    )
+
+    assert result.empty
+    assert matched_count == 0
+    assert added_count == 0

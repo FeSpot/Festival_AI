@@ -77,6 +77,54 @@ def predict_dataframe(
         max(0, min(100, round(float(score), 1))) for score in scores
     ]
     result["congestion_level"] = result["congestion_score"].apply(congestion_level)
+    result["congestion_measurement_type"] = "predicted"
+    result["congestion_source"] = "festival_congestion_model"
+    result["congestion_confidence"] = "low"
+
+    if {
+        "live_congestion_score",
+        "live_is_fresh",
+        "live_observed_at",
+    }.issubset(result.columns):
+        live_score = pd.to_numeric(
+            result["live_congestion_score"],
+            errors="coerce",
+        )
+        live_time = pd.to_datetime(
+            result["live_observed_at"],
+            errors="coerce",
+        )
+        live_is_fresh = result["live_is_fresh"].map(
+            lambda value: (
+                value is True
+                or str(value).strip().lower() in {"1", "true", "yes"}
+            )
+        )
+        same_slot = (
+            live_time.notna()
+            & result["date"].astype(str).eq(live_time.dt.strftime("%Y-%m-%d"))
+            & pd.to_numeric(result["hour"], errors="coerce").eq(live_time.dt.hour)
+        )
+        use_live = live_score.notna() & live_is_fresh & same_slot
+
+        result.loc[use_live, "congestion_score"] = (
+            live_score.loc[use_live].clip(0, 100).round(1)
+        )
+        result.loc[use_live, "congestion_level"] = result.loc[
+            use_live,
+            "congestion_score",
+        ].apply(congestion_level)
+        result.loc[use_live, "congestion_measurement_type"] = "observed"
+        if "live_congestion_source" in result:
+            result.loc[use_live, "congestion_source"] = result.loc[
+                use_live,
+                "live_congestion_source",
+            ]
+        if "live_confidence" in result:
+            result.loc[use_live, "congestion_confidence"] = result.loc[
+                use_live,
+                "live_confidence",
+            ]
     return result
 
 
@@ -111,6 +159,8 @@ def _matches_nearby_category(category: object, aliases: tuple[str, ...]) -> bool
 
 def build_nearby_category_congestion(
     nearby_items: list[dict],
+    *,
+    place_limit: int | None = 10,
 ) -> dict[str, dict]:
     """음식점·카페·주차장의 평균 혼잡도와 장소 목록을 구성합니다."""
     result = {}
@@ -143,7 +193,11 @@ def build_nearby_category_congestion(
             "place_count": len(matched),
             "average_score": average_score,
             "level": level,
-            "places": matched[:10],
+            "places": (
+                matched
+                if place_limit is None
+                else matched[:place_limit]
+            ),
         }
     return result
 
@@ -178,6 +232,15 @@ def _nearby_prediction_item(place: pd.Series) -> dict:
         "distance_m": round(float(place.get("distance_m", 0)), 1),
         "score": place["congestion_score"],
         "level": place["congestion_level"],
+        "measurement_type": place.get(
+            "congestion_measurement_type",
+            "predicted",
+        ),
+        "source": place.get(
+            "congestion_source",
+            "festival_congestion_model",
+        ),
+        "confidence": place.get("congestion_confidence", "low"),
     }
     longitude = _optional_coordinate(place.get("map_x"))
     latitude = _optional_coordinate(place.get("map_y"))
@@ -187,6 +250,21 @@ def _nearby_prediction_item(place: pd.Series) -> dict:
     place_url = str(place.get("place_url") or "").strip()
     if place_url and place_url.lower() not in {"nan", "<na>"}:
         item["place_url"] = place_url
+    if item["measurement_type"] == "observed":
+        observed_at = str(place.get("live_observed_at") or "").strip()
+        if observed_at and observed_at.lower() not in {"nan", "nat", "<na>"}:
+            item["observed_at"] = observed_at
+        age_seconds = place.get("live_age_seconds")
+        if pd.notna(age_seconds):
+            item["freshness_seconds"] = max(0, round(float(age_seconds)))
+        for source_field, response_field in (
+            ("parking_occupied", "occupied_spaces"),
+            ("parking_available", "available_spaces"),
+            ("parking_capacity", "capacity"),
+        ):
+            value = place.get(source_field)
+            if pd.notna(value):
+                item[response_field] = max(0, round(float(value)))
     return item
 
 
@@ -249,6 +327,10 @@ def predict_festival_and_nearby(
     nearby_places: pd.DataFrame,
     *,
     include_route_candidates: bool = False,
+    include_all_nearby: bool = False,
+    target_date: str | None = None,
+    target_hour: int | None = None,
+    max_nearby_places: int | None = MAX_NEARBY_PLACES,
 ) -> dict:
     festival = normalize_festival_period(festival)
     validate_supported_festival(
@@ -272,8 +354,13 @@ def predict_festival_and_nearby(
         raise ValueError("map_x는 -180~180 범위의 경도여야 합니다.")
     if not -90 <= map_y <= 90:
         raise ValueError("map_y는 -90~90 범위의 위도여야 합니다.")
-    if len(nearby_places) > MAX_NEARBY_PLACES:
-        raise ValueError(f"주변 장소는 최대 {MAX_NEARBY_PLACES}개까지 지원합니다.")
+    if (
+        max_nearby_places is not None
+        and len(nearby_places) > max_nearby_places
+    ):
+        raise ValueError(
+            f"주변 장소는 최대 {max_nearby_places}개까지 지원합니다."
+        )
     if "distance_m" in nearby_places.columns:
         distances = pd.to_numeric(nearby_places["distance_m"], errors="coerce")
         invalid_distance = distances.isna() | ~distances.between(
@@ -290,12 +377,24 @@ def predict_festival_and_nearby(
             f"시간별 날씨는 최대 {MAX_WEATHER_ITEMS}개까지 지원합니다."
         )
 
-    festival_rows = build_festival_prediction_rows(festival, nearby_places)
+    festival_rows = build_festival_prediction_rows(
+        festival,
+        nearby_places,
+        target_date=target_date,
+        target_hour=target_hour,
+    )
+    if festival_rows.empty:
+        raise ValueError("요청한 날짜와 시간대가 축제 예측 범위에 없습니다.")
     festival_rows["target_type"] = "festival"
     festival_rows["place_category"] = "festival_site"
     festival_rows["distance_m"] = 0
 
-    nearby_rows = build_nearby_place_prediction_rows(festival, nearby_places)
+    nearby_rows = build_nearby_place_prediction_rows(
+        festival,
+        nearby_places,
+        target_date=target_date,
+        target_hour=target_hour,
+    )
     if len(nearby_rows) > 0:
         nearby_rows["target_type"] = "nearby"
 
@@ -320,7 +419,8 @@ def predict_festival_and_nearby(
             "nearby_1km_congestion": [],
             "nearby_1km_summary": build_nearby_congestion_summary([]),
             "nearby_1km_category_congestion": build_nearby_category_congestion(
-                []
+                [],
+                place_limit=None if include_all_nearby else 10,
             ),
         }
 
@@ -334,12 +434,19 @@ def predict_festival_and_nearby(
                 _nearby_prediction_item(place)
                 for _, place in subset.iterrows()
             ]
-            item["nearby_1km_congestion"] = nearby_items[:20]
+            item["nearby_1km_congestion"] = (
+                nearby_items
+                if include_all_nearby
+                else nearby_items[:20]
+            )
             item["nearby_1km_summary"] = build_nearby_congestion_summary(
                 nearby_items
             )
             item["nearby_1km_category_congestion"] = (
-                build_nearby_category_congestion(nearby_items)
+                build_nearby_category_congestion(
+                    nearby_items,
+                    place_limit=None if include_all_nearby else 10,
+                )
             )
             if include_route_candidates:
                 item["_route_candidates"] = nearby_items

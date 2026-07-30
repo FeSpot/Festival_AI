@@ -117,6 +117,48 @@ def test_predict_time_returns_festival_and_nearby_congestion(monkeypatch):
     assert result["data_metadata"] == METADATA
 
 
+def test_predict_time_returns_all_collected_places(monkeypatch):
+    place_count = 1001
+    many_places = pd.DataFrame(
+        [
+            {
+                "place_name": f"전체 식당 {index}",
+                "category": "음식",
+                "distance_m": (index % 1000) + 1,
+                "map_x": 128.9684,
+                "map_y": 35.0472,
+            }
+            for index in range(place_count)
+        ]
+    )
+    monkeypatch.setattr(
+        api,
+        "build_live_prediction_input",
+        lambda *_args, **_kwargs: (
+            FESTIVAL.copy(),
+            many_places,
+            METADATA.copy(),
+        ),
+    )
+
+    response = TestClient(app).post(
+        "/predict/time",
+        json={
+            "festival_id": "busan_sea_festival",
+            "date": "2026-08-07",
+            "time": "19:00",
+        },
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["nearby_1km_summary"]["place_count"] == place_count
+    assert len(result["nearby_1km_congestion"]) == place_count
+    restaurants = result["nearby_1km_category_congestion"]["restaurants"]
+    assert restaurants["place_count"] == place_count
+    assert len(restaurants["places"]) == place_count
+
+
 def test_predict_time_builds_single_transport_and_multiple_stop_route(
     monkeypatch,
 ):
