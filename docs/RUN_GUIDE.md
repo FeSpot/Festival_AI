@@ -170,12 +170,21 @@ Invoke-RestMethod `
     "level": "혼잡"
   },
   "nearby_1km_summary": {
+    "metric_name": "예상 상대 혼잡지수",
+    "expected_relative_congestion_index": 54.3,
     "radius_m": 1000,
     "place_count": 59,
     "scored_place_count": 54,
     "unscored_place_count": 5,
     "average_score": 54.3,
     "level": "보통",
+    "status": "available",
+    "confidence": "low",
+    "confidence_basis": "minimum_confidence_of_eligible_independent_signals",
+    "minimum_required_signal_count": 2,
+    "minimum_required_signal_confidence": "low",
+    "meets_minimum_signal_requirement": true,
+    "meets_minimum_confidence_requirement": true,
     "aggregation_method": "equal_weighted_independent_signals",
     "composite_signal_count": 2,
     "signal_coverage": {
@@ -229,6 +238,17 @@ Invoke-RestMethod `
       "place_count": 15,
       "average_score": 63.8,
       "level": "혼잡",
+      "score_semantics": "access_congestion_proxy",
+      "score_breakdown": {
+        "observed_occupancy": {
+          "metric_name": "주차 실측 점유율",
+          "average_score": null
+        },
+        "access_congestion_proxy": {
+          "metric_name": "주차장 접근 혼잡 대체값",
+          "average_score": 63.8
+        }
+      },
       "places": []
     }
   },
@@ -311,11 +331,18 @@ Invoke-RestMethod `
 주차장의 장소 수, 평균 혼잡도와 수집된 전체 장소가 포함됩니다.
 카테고리에 해당하는 장소가 없으면 점수는 `null`, 등급은 `정보 없음`입니다.
 
-`nearby_1km_summary.average_score`는 장소 전체의 단순 평균이 아닙니다.
-음식·카페 상권 활동, 대중교통·주차 접근, 실제 주차 점유 중 사용 가능한
-독립 신호를 각각 한 번씩 같은 비중으로 평균합니다. 신호가 몇 개 사용됐는지는
-`signal_coverage`와 `signals`에서 확인해야 합니다. 학습 근거가 없는 장소는
-목록에 유지되지만 점수는 `null`이며 이 계산에서 제외됩니다.
+`nearby_1km_summary.expected_relative_congestion_index`가 정식
+`예상 상대 혼잡지수`입니다. 음식·카페 상권 활동, 접근 혼잡 대체값, 주차
+실측 점유율 중 신뢰도 `low` 이상인 독립 신호가 최소 2개일 때만 같은 비중으로
+계산합니다. 기준 미달이면 canonical 필드와 호환 alias `average_score`가 모두
+`null`이며 `status`에 이유가 표시됩니다. 신호별 근거는 `signal_coverage`,
+`signals`, `components`에서 확인합니다. 학습 근거가 없는 장소는 목록에
+유지되지만 점수는 `null`이며 이 계산에서 제외됩니다.
+
+주차장 카테고리는 실측 점유율과 접근 혼잡 대체값을 서로 평균하지 않습니다.
+`score_breakdown.observed_occupancy`와
+`score_breakdown.access_congestion_proxy`에서 별도로 확인하며, 장소별 항목도
+각각 `observed_occupancy` 또는 `access_congestion_proxy` 객체를 반환합니다.
 
 카카오 REST API 키가 설정돼 있으면 축제 개최지를 기준으로 음식점·카페·
 편의점·주차장을 페이지·분할 검색한 뒤 장소 ID 중복을 제거하고, WGS84

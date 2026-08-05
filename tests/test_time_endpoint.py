@@ -198,6 +198,10 @@ def test_predict_time_builds_single_transport_and_multiple_stop_route(
     assert all(step["status"] == "available" for step in route["steps"])
     assert route["steps"][1]["place"]["place_url"].endswith("/restaurant")
     assert route["steps"][2]["place"]["place_url"].endswith("/cafe")
+    assert route["route_status"] == "complete"
+    assert route["segments"][-1]["to"]["purpose"] == "festival"
+    assert route["segments"][-1]["to"]["name"] == "부산바다축제"
+    assert all(segment["distance_m"] >= 0 for segment in route["segments"])
 
 
 def test_predict_time_parking_route_excludes_private_parking(monkeypatch):
@@ -368,6 +372,10 @@ def test_predict_date_returns_route_for_selected_visit_plan(monkeypatch):
         for step in result["recommended_route"]["steps"]
     ] == ["parking", "restaurant", "cafe"]
     assert result["recommended_route"]["operating_hours_used"] is False
+    assert result["recommended_route"]["route_status"] == "complete"
+    assert result["recommended_route"]["segments"][-1]["to"][
+        "purpose"
+    ] == "festival"
     parking_step = result["recommended_route"]["steps"][0]
     assert parking_step["status"] == "available"
     assert parking_step["place"]["recommendation_eligible"] is True

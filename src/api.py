@@ -21,6 +21,13 @@ try:
     from .features import parse_festival_date, parse_timestamp, normalize_festival_period
     from .live_data import build_live_prediction_input
     from .predict import predict_festival_and_nearby
+    from .routing import (
+        RoutingProvider,
+        configured_provider_name,
+        estimate_route_segment,
+        haversine_distance_m,
+        route_point_from_mapping,
+    )
 except ImportError:
     from config import (
         MAX_FESTIVAL_DAYS,
@@ -33,6 +40,13 @@ except ImportError:
     from features import parse_festival_date, parse_timestamp, normalize_festival_period
     from live_data import build_live_prediction_input
     from predict import predict_festival_and_nearby
+    from routing import (
+        RoutingProvider,
+        configured_provider_name,
+        estimate_route_segment,
+        haversine_distance_m,
+        route_point_from_mapping,
+    )
 
 
 app = FastAPI(title="Festival Congestion AI", version="0.1.0")
@@ -119,6 +133,19 @@ class VisitPlanSelection(BaseModel):
         max_length=2,
         description="음식점과 카페는 동시에 선택할 수 있습니다.",
         json_schema_extra={"example": ["restaurant", "cafe"]},
+    )
+    travel_mode: Literal[
+        "walking",
+        "bicycle",
+        "public_transport",
+        "driving",
+    ] | None = Field(
+        default=None,
+        description=(
+            "선택 장소 사이의 이동수단입니다. 생략하면 행사장 주변 동선에 "
+            "맞춰 walking을 사용합니다."
+        ),
+        json_schema_extra={"example": "walking"},
     )
 
     @field_validator("stops")
@@ -412,19 +439,99 @@ def _is_recommendation_eligible_parking(place: dict) -> bool:
         return False
 
 
+def _route_point_for_place(place: dict, purpose: str):
+    try:
+        return route_point_from_mapping(
+            place,
+            default_name=str(place.get("place_name") or "주변 장소"),
+            purpose=purpose,
+        )
+    except ValueError:
+        # The prediction response remains useful even when an imported offline
+        # place has an invalid optional coordinate.  Such a leg is explicitly
+        # marked unavailable below instead of fabricating a distance.
+        return None
+
+
+def _provided_route_distance(place: dict) -> float:
+    try:
+        distance = float(place.get("distance_m", MAX_NEARBY_DISTANCE_M))
+    except (TypeError, ValueError):
+        return float(MAX_NEARBY_DISTANCE_M)
+    if not math.isfinite(distance) or distance < 0:
+        return float(MAX_NEARBY_DISTANCE_M)
+    return distance
+
+
+def _route_tiebreak_distance(
+    place: dict,
+    *,
+    purpose: str,
+    reference_point,
+) -> tuple[int, float]:
+    point = _route_point_for_place(place, purpose)
+    if point is not None:
+        distance = (
+            haversine_distance_m(reference_point, point)
+            if reference_point is not None
+            else _provided_route_distance(place)
+        )
+        return (0, distance)
+    # For equal congestion, keep a route-computable candidate ahead of a
+    # legacy coordinate-less row even if the latter advertises a shorter
+    # festival-relative distance.
+    return (1, _provided_route_distance(place))
+
+
+def _unavailable_route_segment(
+    origin: dict,
+    destination: dict,
+    *,
+    travel_mode: str,
+) -> dict:
+    return {
+        "status": "unavailable",
+        "from": origin,
+        "to": destination,
+        "distance_m": None,
+        "duration_seconds": None,
+        "duration_minutes": None,
+        "travel_mode": travel_mode,
+        "provider": None,
+        "route_source": "coordinates_unavailable",
+        "estimated": True,
+        "fallback_used": False,
+    }
+
+
 def _build_recommended_route(
     selection: VisitPlanSelection,
     candidates: list[dict],
     *,
     date: str,
     time: str,
+    festival_location: dict | None = None,
+    festival_name: str = "축제장",
+    route_provider: RoutingProvider | None = None,
 ) -> dict:
+    travel_mode = selection.travel_mode or "walking"
     purposes = []
     if selection.arrival_mode:
         purposes.append(selection.arrival_mode)
     purposes.extend(selection.stops)
 
     steps = []
+    route_nodes: list[dict] = []
+    festival_point = (
+        route_point_from_mapping(
+            festival_location,
+            default_name=festival_name,
+            purpose="festival",
+        )
+        if festival_location
+        else None
+    )
+    previous_point = None
     for purpose in purposes:
         settings = ROUTE_CATEGORY_SETTINGS[purpose]
         matched = [
@@ -440,29 +547,176 @@ def _build_recommended_route(
                 or _is_recommendation_eligible_parking(item)
             )
         ]
+        reference_point = previous_point or festival_point
         matched.sort(
             key=lambda item: (
                 _route_score(item),
-                float(item.get("distance_m", MAX_NEARBY_DISTANCE_M)),
+                _route_tiebreak_distance(
+                    item,
+                    purpose=purpose,
+                    reference_point=reference_point,
+                ),
             )
         )
-        steps.append(
+        selected = matched[0] if matched else None
+        place_payload = (
+            _route_place_payload(selected) if selected is not None else None
+        )
+        step = {
+            "purpose": purpose,
+            "label": settings["label"],
+            "status": "available" if selected is not None else "unavailable",
+            "place": place_payload,
+        }
+        steps.append(step)
+        if selected is None or place_payload is None:
+            continue
+        point = _route_point_for_place(selected, purpose)
+        endpoint = {
+            "name": str(selected.get("place_name") or settings["label"]),
+            "purpose": purpose,
+        }
+        if point is not None:
+            endpoint = point.as_dict()
+            previous_point = point
+        route_nodes.append(
             {
-                "purpose": purpose,
-                "label": settings["label"],
-                "status": "available" if matched else "unavailable",
-                "place": (
-                    _route_place_payload(matched[0])
-                    if matched
-                    else None
-                ),
+                "step_index": len(steps) - 1,
+                "point": point,
+                "endpoint": endpoint,
             }
         )
+
+    if festival_location is not None:
+        festival_endpoint = {
+            "name": festival_name,
+            "purpose": "festival",
+        }
+        if festival_point is not None:
+            festival_endpoint = festival_point.as_dict()
+        route_nodes.append(
+            {
+                "step_index": None,
+                "point": festival_point,
+                "endpoint": festival_endpoint,
+            }
+        )
+
+    segments = []
+    for origin_node, destination_node in zip(
+        route_nodes,
+        route_nodes[1:],
+    ):
+        origin_point = origin_node["point"]
+        destination_point = destination_node["point"]
+        if origin_point is None or destination_point is None:
+            segment = _unavailable_route_segment(
+                origin_node["endpoint"],
+                destination_node["endpoint"],
+                travel_mode=travel_mode,
+            )
+        else:
+            segment = estimate_route_segment(
+                origin_point,
+                destination_point,
+                travel_mode=travel_mode,
+                provider=route_provider,
+            )
+            segment["status"] = "available"
+        segments.append(segment)
+
+        step_index = origin_node["step_index"]
+        if step_index is not None:
+            steps[step_index]["route_to_next"] = segment
+            for field in (
+                "from",
+                "to",
+                "distance_m",
+                "duration_seconds",
+                "duration_minutes",
+                "travel_mode",
+                "route_source",
+                "estimated",
+            ):
+                steps[step_index][field] = segment[field]
+
+    available_segments = [
+        segment for segment in segments if segment["status"] == "available"
+    ]
+    complete = (
+        bool(segments)
+        and len(available_segments) == len(segments)
+        and all(step["status"] == "available" for step in steps)
+    )
+    available_distance_subtotal = round(
+        sum(float(segment["distance_m"]) for segment in available_segments),
+        1,
+    )
+    available_duration_subtotal = sum(
+        int(segment["duration_seconds"]) for segment in available_segments
+    )
 
     return {
         "basis": {"date": date, "time": time},
         "operating_hours_used": False,
         "ranking": ["lower_congestion", "shorter_distance"],
+        "ranking_detail": (
+            "혼잡 점수를 우선하고, 점수가 같을 때 유효한 좌표가 있는 "
+            "장소를 우선한 뒤 직전 선택 장소와의 좌표 기반 실제 "
+            "구간거리가 짧은 장소를 선택합니다."
+        ),
+        "distance_basis": "actual_segment_coordinates",
+        "route_status": (
+            "complete"
+            if complete
+            else "partial"
+            if available_segments
+            else "unavailable"
+        ),
+        "routing_provider": (
+            str(getattr(route_provider, "name", "")).strip()
+            if route_provider is not None
+            else configured_provider_name()
+        ),
+        "routing_providers_used": sorted(
+            {
+                str(segment["provider"])
+                for segment in available_segments
+                if segment.get("provider")
+            }
+        ),
+        "fallback_used": any(
+            bool(segment.get("fallback_used")) for segment in segments
+        ),
+        "travel_mode": travel_mode,
+        "segments": segments,
+        "segment_count": len(segments),
+        "available_segment_count": len(available_segments),
+        "available_distance_subtotal_m": (
+            available_distance_subtotal if available_segments else None
+        ),
+        "available_duration_subtotal_seconds": (
+            available_duration_subtotal if available_segments else None
+        ),
+        "available_duration_subtotal_minutes": (
+            round(available_duration_subtotal / 60, 1)
+            if available_segments
+            else None
+        ),
+        # A partial route's known legs are exposed only as an explicit
+        # subtotal.  Keeping total_* null prevents clients from presenting an
+        # understated value as the complete itinerary distance or duration.
+        "total_distance_m": (
+            available_distance_subtotal if complete else None
+        ),
+        "total_duration_seconds": (
+            available_duration_subtotal if complete else None
+        ),
+        "total_duration_minutes": (
+            round(available_duration_subtotal / 60, 1)
+            if complete
+            else None
+        ),
         "steps": steps,
     }
 
@@ -496,6 +750,22 @@ def visit_plan_options() -> dict:
                 "options": [
                     {"value": "restaurant", "label": "음식점"},
                     {"value": "cafe", "label": "카페"},
+                ],
+            },
+            {
+                "id": "travel_mode",
+                "label": "장소 사이 이동수단",
+                "selection_type": "single",
+                "required": False,
+                "default": "walking",
+                "options": [
+                    {"value": "walking", "label": "도보"},
+                    {"value": "bicycle", "label": "자전거"},
+                    {
+                        "value": "public_transport",
+                        "label": "대중교통",
+                    },
+                    {"value": "driving", "label": "자동차"},
                 ],
             },
         ],
@@ -605,12 +875,16 @@ def predict_at_time(request: TimePredictionRequest) -> dict:
         "data_metadata": metadata,
     }
     if request.visit_plan is not None:
-        result["selected_visit_plan"] = request.visit_plan.model_dump()
+        result["selected_visit_plan"] = request.visit_plan.model_dump(
+            exclude_none=True
+        )
         result["recommended_route"] = _build_recommended_route(
             request.visit_plan,
             requested_slot.get("_route_candidates", []),
             date=request.date,
             time=request.time,
+            festival_location=prediction["festival_location"],
+            festival_name=prediction["festival_name"],
         )
     return result
 
@@ -644,6 +918,7 @@ def predict_at_date(request: DatePredictionRequest) -> dict:
         festival,
         nearby_places,
         include_route_candidates=request.visit_plan is not None,
+        target_date=request.date,
         max_nearby_places=None,
     )
     recommendation = next(
@@ -698,7 +973,9 @@ def predict_at_date(request: DatePredictionRequest) -> dict:
             ),
             None,
         )
-        result["selected_visit_plan"] = request.visit_plan.model_dump()
+        result["selected_visit_plan"] = request.visit_plan.model_dump(
+            exclude_none=True
+        )
         result["recommended_route"] = _build_recommended_route(
             request.visit_plan,
             (
@@ -708,5 +985,7 @@ def predict_at_date(request: DatePredictionRequest) -> dict:
             ),
             date=request.date,
             time=recommendation["recommended_arrival_time"],
+            festival_location=prediction["festival_location"],
+            festival_name=prediction["festival_name"],
         )
     return result

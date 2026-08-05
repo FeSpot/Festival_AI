@@ -1,3 +1,451 @@
-place_name,category,distance_m
-사상역 주변,교통,600
-덕포역 주변,교통,900
+﻿place_id,place_name,category,category_group_code,distance_m,map_x,map_y,address,place_url,source
+26520266,삼락생태공원 제4주차장,주차,PK6,205,128.974876,35.17038282,부산 사상구 삼락동 29-43,http://place.map.kakao.com/26520266,kakao_local_search
+17558924,삼락생태공원 P4주차장,주차,PK6,227.5,128.9740759,35.17106274,부산 사상구 삼락동 29-43,http://place.map.kakao.com/17558924,kakao_local_search
+1200846140,삼락생태공원 P5주차장,주차,PK6,232.1,128.9753453,35.16800778,부산 사상구 삼락동 29-77,http://place.map.kakao.com/1200846140,kakao_local_search
+1531920480,삼락수상레포츠타운 계류장 주차장,주차,PK6,278.4,128.9701598,35.16887358,부산 사상구 삼락동 29-21,http://place.map.kakao.com/1531920480,kakao_local_search
+173311101,커피몬스터 삼락공원점,카페,CE7,359.8,128.9771078,35.16968224,부산 사상구 낙동대로 1228,http://place.map.kakao.com/173311101,kakao_local_search
+1789931858,옥이네,음식,FD6,447,128.9780808,35.16966364,부산 사상구 운산로 9-2,http://place.map.kakao.com/1789931858,kakao_local_search
+909229385,꽃길만걷자6,음식,FD6,460.3,128.9782364,35.16960974,부산 사상구 운산로 11,http://place.map.kakao.com/909229385,kakao_local_search
+630426224,황토식당,음식,FD6,462.9,128.9782659,35.16960475,부산 사상구 운산로 11,http://place.map.kakao.com/630426224,kakao_local_search
+20516820,부산주차장,주차,PK6,476.8,128.9779584,35.17095613,부산 사상구 낙동대로1244번길 17,http://place.map.kakao.com/20516820,kakao_local_search
+20724275,삼성반점,음식,FD6,485.3,128.9783877,35.17019213,부산 사상구 낙동대로1234번길 24,http://place.map.kakao.com/20724275,kakao_local_search
+1471685018,삼락생태공원 P6주차장,주차,PK6,494.9,128.9739977,35.16474136,부산 사상구 삼락동 29-58,http://place.map.kakao.com/1471685018,kakao_local_search
+16669897,맥시칸치킨 삼락점,음식,FD6,522.6,128.9789441,35.16942244,부산 사상구 운산로 21,http://place.map.kakao.com/16669897,kakao_local_search
+14580466,7번가피자 사상점,음식,FD6,529.2,128.979018,35.1693924,부산 사상구 운산로 21,http://place.map.kakao.com/14580466,kakao_local_search
+20585958,괘법2차한신아파트 지하주차장,주차,PK6,536.4,128.9790801,35.16869207,부산 사상구 낙동대로1210번길 33,http://place.map.kakao.com/20585958,kakao_local_search
+401608013,빡벳커피 괘법점,카페,CE7,541.1,128.9791569,35.16910085,부산 사상구 운산로 22,http://place.map.kakao.com/401608013,kakao_local_search
+20037784,GS25 강변동원점,편의점,CS2,543.5,128.9787528,35.16732403,부산 사상구 낙동대로1210번길 40,http://place.map.kakao.com/20037784,kakao_local_search
+1090310275,1987국제미식가,음식,FD6,545.5,128.9790822,35.17013662,부산 사상구 사상로277번길 61,http://place.map.kakao.com/1090310275,kakao_local_search
+953348298,명품달인김밥 괘법점,음식,FD6,549,128.9792428,35.16902285,부산 사상구 운산로 22,http://place.map.kakao.com/953348298,kakao_local_search
+16227539,잔비워,음식,FD6,549,128.9792429,35.16902465,부산 사상구 운산로 22,http://place.map.kakao.com/16227539,kakao_local_search
+622827390,두찜 부산삼락점,음식,FD6,554.5,128.9792,35.1700644,부산 사상구 사상로277번길 59,http://place.map.kakao.com/622827390,kakao_local_search
+1457892563,맛짱,음식,FD6,555,128.9792046,35.17007154,부산 사상구 사상로277번길 59,http://place.map.kakao.com/1457892563,kakao_local_search
+41696033,커피볶는시골커피 괘법한신점,카페,CE7,558.3,128.9793427,35.16897615,부산 사상구 운산로 22,http://place.map.kakao.com/41696033,kakao_local_search
+1743247262,카페051 괘법한신점,카페,CE7,562.5,128.979392,35.16920244,부산 사상구 운산로 21,http://place.map.kakao.com/1743247262,kakao_local_search
+17311903,CU 괘법한신점,편의점,CS2,562.6,128.9793891,35.16894295,부산 사상구 운산로 22,http://place.map.kakao.com/17311903,kakao_local_search
+21341076,일이삼칼국수,음식,FD6,565.7,128.9793281,35.17005059,부산 사상구 사상로277번길 55,http://place.map.kakao.com/21341076,kakao_local_search
+1918024078,컴포즈커피 괘법점,카페,CE7,574,128.9795197,35.16912646,부산 사상구 운산로 21,http://place.map.kakao.com/1918024078,kakao_local_search
+1680255305,삼락생태공원 P7주차장,주차,PK6,578.3,128.9722591,35.16400188,부산 사상구 삼락동 29-65,http://place.map.kakao.com/1680255305,kakao_local_search
+554414417,푸드박스 부산3호점,음식,FD6,582,128.9794705,35.17022219,부산 사상구 사상로277번길 54,http://place.map.kakao.com/554414417,kakao_local_search
+20515563,동영주차장,주차,PK6,588,128.9780812,35.1726186,부산 사상구 낙동대로1264번길 22,http://place.map.kakao.com/20515563,kakao_local_search
+696562003,어린이특공대,카페,CE7,602,128.9798264,35.16905476,부산 사상구 운산로 27,http://place.map.kakao.com/696562003,kakao_local_search
+2082598925,벤티프레소 부산사상점,카페,CE7,608.9,128.9794618,35.16718988,부산 사상구 낙동대로1210번길 50,http://place.map.kakao.com/2082598925,kakao_local_search
+1458179478,오리마을,음식,FD6,616.9,128.9799175,35.16996346,부산 사상구 사상로277번길 45,http://place.map.kakao.com/1458179478,kakao_local_search
+21434103,헬로우커피,카페,CE7,620.7,128.9799309,35.17010562,부산 사상구 사상로277번길 46,http://place.map.kakao.com/21434103,kakao_local_search
+21315216,청둥오리직판장,음식,FD6,624.2,128.9800073,35.16991062,부산 사상구 사상로277번길 45,http://place.map.kakao.com/21315216,kakao_local_search
+777246826,이마트24 사상한신점,편의점,CS2,625.4,128.9800812,35.16897219,부산 사상구 운산로 29,http://place.map.kakao.com/777246826,kakao_local_search
+1397880580,미진축산 덕포점,음식,FD6,629.9,128.9801294,35.16892544,부산 사상구 운산로 29,http://place.map.kakao.com/1397880580,kakao_local_search
+20588540,한신주차장,주차,PK6,631.3,128.9784028,35.1653796,부산 사상구 광장로13번길 51,http://place.map.kakao.com/20588540,kakao_local_search
+8570079,제일반점,음식,FD6,634.3,128.9801193,35.16991149,부산 사상구 사상로277번길 45,http://place.map.kakao.com/8570079,kakao_local_search
+21433802,조은데이,음식,FD6,634.9,128.9801278,35.16990054,부산 사상구 사상로277번길 45,http://place.map.kakao.com/21433802,kakao_local_search
+27523876,매콤아구찜,음식,FD6,637,128.9801537,35.16988209,부산 사상구 사상로277번길 45,http://place.map.kakao.com/27523876,kakao_local_search
+10555673,수타반점,음식,FD6,637.5,128.9801293,35.17005372,부산 사상구 사상로277번길 42,http://place.map.kakao.com/10555673,kakao_local_search
+26487631,대게와친구,음식,FD6,638.2,128.9783825,35.16526818,부산 사상구 사상로223번길 90,http://place.map.kakao.com/26487631,kakao_local_search
+779910293,뚱이이모포차,음식,FD6,643,128.9802207,35.1698837,부산 사상구 사상로277번길 45,http://place.map.kakao.com/779910293,kakao_local_search
+25969669,일원공영주차장,주차,PK6,643.3,128.9797502,35.17134499,부산 사상구 삼락동 417-18,http://place.map.kakao.com/25969669,kakao_local_search
+569203441,모트,카페,CE7,645.3,128.9802923,35.16880923,부산 사상구 운산로 31,http://place.map.kakao.com/569203441,kakao_local_search
+2035578083,송담추어탕 덕포점,음식,FD6,645.6,128.9803037,35.16896314,부산 사상구 삼덕로46번길 116,http://place.map.kakao.com/2035578083,kakao_local_search
+924194114,전주돼지순대국밥,음식,FD6,648.7,128.9802545,35.17005347,부산 사상구 사상로277번길 40,http://place.map.kakao.com/924194114,kakao_local_search
+20588543,한신주차장,주차,PK6,652.7,128.9803844,35.16907808,부산 사상구 삼락동 418-38,http://place.map.kakao.com/20588543,kakao_local_search
+1971511502,연자방아,음식,FD6,655.7,128.9803402,35.17001242,부산 사상구 사상로277번길 38,http://place.map.kakao.com/1971511502,kakao_local_search
+1156948631,고집센그집갈비탕 부산사상점,음식,FD6,655.8,128.9804196,35.16912526,부산 사상구 삼덕로46번길 112,http://place.map.kakao.com/1156948631,kakao_local_search
+911090531,황금왕족발,음식,FD6,656.3,128.9804237,35.16924686,부산 사상구 삼덕로46번길 108,http://place.map.kakao.com/911090531,kakao_local_search
+15841777,토종한우식육식당 토종한우마을,음식,FD6,657,128.9787759,35.16538071,부산 사상구 사상로223번길 82,http://place.map.kakao.com/15841777,kakao_local_search
+1581094866,60계치킨 부산괘법점,음식,FD6,657.5,128.9804362,35.16926738,부산 사상구 삼덕로46번길 108,http://place.map.kakao.com/1581094866,kakao_local_search
+1160097673,GS25 뉴괘법미래점,편의점,CS2,663,128.9794714,35.16609389,부산 사상구 광장로21번길 63,http://place.map.kakao.com/1160097673,kakao_local_search
+72539457,찐이야숯불두마리치킨 덕포점,음식,FD6,664.2,128.9796657,35.17193394,부산 사상구 삼덕로46번안길 27,http://place.map.kakao.com/72539457,kakao_local_search
+8129482,피자힐,음식,FD6,664.3,128.9796679,35.1719339,부산 사상구 삼덕로46번안길 27,http://place.map.kakao.com/8129482,kakao_local_search
+24945156,숙이네조개전골 덕포점,음식,FD6,669.6,128.9804987,35.1699864,부산 사상구 사상로277번길 36,http://place.map.kakao.com/24945156,kakao_local_search
+516370870,더벤티 괘법한신점,카페,CE7,669.9,128.9805497,35.16865002,부산 사상구 운산로 33,http://place.map.kakao.com/516370870,kakao_local_search
+1272525324,땅스부대찌개 덕포시장점,음식,FD6,670.5,128.9805416,35.16976761,부산 사상구 사상로277번길 33,http://place.map.kakao.com/1272525324,kakao_local_search
+490505491,막회와숙성광어,음식,FD6,671,128.9805462,35.16977564,부산 사상구 사상로277번길 33,http://place.map.kakao.com/490505491,kakao_local_search
+966221982,땅스떡볶이 덕포시장점,음식,FD6,671,128.9805462,35.16977474,부산 사상구 사상로277번길 33,http://place.map.kakao.com/966221982,kakao_local_search
+21597243,김밥나라 덕포점,음식,FD6,671.3,128.9805739,35.16874335,부산 사상구 삼덕로46번길 119,http://place.map.kakao.com/21597243,kakao_local_search
+1248034129,텐퍼센트커피 사상괘법한신점,카페,CE7,671.5,128.9805871,35.16892697,부산 사상구 삼덕로46번길 115,http://place.map.kakao.com/1248034129,kakao_local_search
+142429217,도미야,음식,FD6,672,128.9794471,35.16590684,부산 사상구 광장로21번길 61,http://place.map.kakao.com/142429217,kakao_local_search
+1416555757,원더풀꽈배기,음식,FD6,672.7,128.9805962,35.16884842,부산 사상구 삼덕로46번길 117,http://place.map.kakao.com/1416555757,kakao_local_search
+1974458447,정직유부 부산사상점,음식,FD6,673.5,128.9806093,35.16893742,부산 사상구 삼덕로46번길 115,http://place.map.kakao.com/1974458447,kakao_local_search
+15300072,먹돌이,음식,FD6,673.9,128.9777146,35.16433466,부산 사상구 광장로 7,http://place.map.kakao.com/15300072,kakao_local_search
+1855479444,블루25 사상르네시떼점,편의점,CS2,673.9,128.9777146,35.16433466,부산 사상구 광장로 7,http://place.map.kakao.com/1855479444,kakao_local_search
+1233802458,대구시골생막창,음식,FD6,675.4,128.9806342,35.16919385,부산 사상구 사상로269번길 28,http://place.map.kakao.com/1233802458,kakao_local_search
+655416837,샵1604,카페,CE7,675.9,128.9805816,35.16838365,부산 사상구 운산로 36,http://place.map.kakao.com/655416837,kakao_local_search
+111582727,카페인24 부산괘법점,카페,CE7,676.3,128.9805796,35.16834493,부산 사상구 운산로 36,http://place.map.kakao.com/111582727,kakao_local_search
+1687247045,이디야커피 서부산홈플러스점,카페,CE7,677.6,128.9774575,35.1641406,부산 사상구 광장로 7,http://place.map.kakao.com/1687247045,kakao_local_search
+1756321241,오별난멸치국수 서부산점,음식,FD6,679,128.9775529,35.1641796,부산 사상구 광장로 7,http://place.map.kakao.com/1756321241,kakao_local_search
+895367802,썬더치킨 부산사상1호점,음식,FD6,679.3,128.9806774,35.16921026,부산 사상구 사상로269번길 28,http://place.map.kakao.com/895367802,kakao_local_search
+545312603,진아분식,음식,FD6,679.6,128.9777554,35.16429615,부산 사상구 광장로 7,http://place.map.kakao.com/545312603,kakao_local_search
+16239006,웨스트카우보이,음식,FD6,682,128.9806389,35.16997509,부산 사상구 사상로277번길 34,http://place.map.kakao.com/16239006,kakao_local_search
+1755796653,뚱삼이와대삼이 덕포시장점,음식,FD6,682,128.9806389,35.16997509,부산 사상구 사상로277번길 34,http://place.map.kakao.com/1755796653,kakao_local_search
+16580908,고향해물천국,음식,FD6,682.5,128.9807108,35.1692764,부산 사상구 삼덕로46번길 107,http://place.map.kakao.com/16580908,kakao_local_search
+15571257,삼락궁전떡집,음식,FD6,683,128.9798138,35.17206759,부산 사상구 삼덕로46번안길 26,http://place.map.kakao.com/15571257,kakao_local_search
+1969973683,포항물회,음식,FD6,683.8,128.9807214,35.16939699,부산 사상구 삼덕로46번길 105,http://place.map.kakao.com/1969973683,kakao_local_search
+16731675,홈우동,음식,FD6,685,128.9778096,35.16426823,부산 사상구 광장로 7,http://place.map.kakao.com/16731675,kakao_local_search
+284059244,자담치킨 부산덕포삼락점,음식,FD6,687,128.9806803,35.17005372,부산 사상구 삼덕로46번길 92,http://place.map.kakao.com/284059244,kakao_local_search
+575509188,시떼편의점,편의점,CS2,687.5,128.9778067,35.16423853,부산 사상구 광장로 7,http://place.map.kakao.com/575509188,kakao_local_search
+21362198,프렌치커피,카페,CE7,687.9,128.9776673,35.16414889,부산 사상구 광장로 7,http://place.map.kakao.com/21362198,kakao_local_search
+1030057220,미성갈비,음식,FD6,689.1,128.9806849,35.17015277,부산 사상구 삼덕로46번길 88,http://place.map.kakao.com/1030057220,kakao_local_search
+16974830,조선비 생고기,음식,FD6,689.3,128.9807591,35.16968295,부산 사상구 삼덕로46번길 99,http://place.map.kakao.com/16974830,kakao_local_search
+21362087,바이타임,카페,CE7,691.2,128.9780755,35.16437202,부산 사상구 광장로 7,http://place.map.kakao.com/21362087,kakao_local_search
+1242143314,리얼안심탕수육 사상점,음식,FD6,691.4,128.9808088,35.16901707,부산 사상구 사상로269번길 25,http://place.map.kakao.com/1242143314,kakao_local_search
+10139217,교촌치킨 사상역점,음식,FD6,691.4,128.9807333,35.16825771,부산 사상구 운산로 36,http://place.map.kakao.com/10139217,kakao_local_search
+26004365,치킨삼파전 부산사상점,음식,FD6,691.8,128.9808132,35.16901699,부산 사상구 사상로269번길 25,http://place.map.kakao.com/26004365,kakao_local_search
+8619803,파리바게뜨 부산괘법점,음식,FD6,693.8,128.9807976,35.16851259,부산 사상구 운산로 37,http://place.map.kakao.com/8619803,kakao_local_search
+12156161,가마솥돼지순대국밥,음식,FD6,693.9,128.980716,35.1702586,부산 사상구 삼덕로46번길 86,http://place.map.kakao.com/12156161,kakao_local_search
+1792120195,달콤한상상,음식,FD6,697.5,128.9808402,35.16976993,부산 사상구 사상로277번길 27,http://place.map.kakao.com/1792120195,kakao_local_search
+16863297,목포녹동세발낙지,음식,FD6,698.3,128.9808489,35.16976439,부산 사상구 사상로277번길 27,http://place.map.kakao.com/16863297,kakao_local_search
+2121393072,남이네떡볶이튀김,음식,FD6,698.8,128.98075,35.17034906,부산 사상구 삼덕로46번길 84,http://place.map.kakao.com/2121393072,kakao_local_search
+597261945,돌아온옛날통닭 덕포시장점,음식,FD6,700.1,128.9808501,35.16990765,부산 사상구 사상로277번길 28,http://place.map.kakao.com/597261945,kakao_local_search
+371801921,대박명품찹쌀꽈배기 덕포점,음식,FD6,702,128.9808529,35.17002025,부산 사상구 사상로277번길 28-1,http://place.map.kakao.com/371801921,kakao_local_search
+11150045,지코바 괘법점,음식,FD6,705.2,128.9808743,35.16818871,부산 사상구 운산로 42,http://place.map.kakao.com/11150045,kakao_local_search
+16973974,우성식당,음식,FD6,705.7,128.9809225,35.16845648,부산 사상구 운산로 39,http://place.map.kakao.com/16973974,kakao_local_search
+905517120,고향떡집,음식,FD6,709.4,128.9808184,35.1705444,부산 사상구 삼덕로46번길 80,http://place.map.kakao.com/905517120,kakao_local_search
+14494741,사상돼지국밥,음식,FD6,710.1,128.9797719,35.17260268,부산 사상구 사상로309번길 63,http://place.map.kakao.com/14494741,kakao_local_search
+477099342,콩밭,음식,FD6,714.7,128.9797172,35.17274596,부산 사상구 사상로309번길 66,http://place.map.kakao.com/477099342,kakao_local_search
+442161391,"면, 담다",음식,FD6,715.4,128.9794246,35.16520339,부산 사상구 사상로223번길 70,http://place.map.kakao.com/442161391,kakao_local_search
+1242883684,철따라,음식,FD6,717.4,128.9809644,35.17032032,부산 사상구 삼덕로46번길 85,http://place.map.kakao.com/1242883684,kakao_local_search
+912764078,화이트비어,음식,FD6,717.6,128.9810462,35.16989003,부산 사상구 사상로277번길 26,http://place.map.kakao.com/912764078,kakao_local_search
+1505736157,오케이해물회포차,음식,FD6,717.7,128.9810463,35.16989453,부산 사상구 사상로277번길 26,http://place.map.kakao.com/1505736157,kakao_local_search
+16723495,용궁해물뽈찜 시원한대구탕,음식,FD6,718.9,128.9810808,35.16973356,부산 사상구 사상로277번길 23,http://place.map.kakao.com/16723495,kakao_local_search
+22577852,산들해,음식,FD6,719.4,128.9810853,35.16973709,부산 사상구 사상로277번길 23,http://place.map.kakao.com/22577852,kakao_local_search
+10036510,행복떡방,음식,FD6,722.7,128.9808916,35.17080364,부산 사상구 삼덕로46번길 76,http://place.map.kakao.com/10036510,kakao_local_search
+25831989,불오뎅,음식,FD6,723.1,128.9809872,35.17049027,부산 사상구 사상로285번길 29,http://place.map.kakao.com/25831989,kakao_local_search
+1060934153,하삼동커피 괘법점,카페,CE7,723.8,128.9794801,35.1651376,부산 사상구 사상로223번길 70,http://place.map.kakao.com/1060934153,kakao_local_search
+18898552,BBQ 부산사상점,음식,FD6,726.6,128.9810936,35.1680896,부산 사상구 운산로 42,http://place.map.kakao.com/18898552,kakao_local_search
+1558275601,향다방,카페,CE7,727.2,128.9808951,35.17094597,부산 사상구 삼덕로46번길 72,http://place.map.kakao.com/1558275601,kakao_local_search
+989387493,푸짐한집,음식,FD6,727.5,128.9811769,35.16971666,부산 사상구 사상로277번길 21,http://place.map.kakao.com/989387493,kakao_local_search
+1235754202,요거피플 사상점,카페,CE7,728.3,128.9811858,35.16972102,부산 사상구 사상로277번길 21,http://place.map.kakao.com/1235754202,kakao_local_search
+659831500,옛날통닭 덕포점,음식,FD6,729.7,128.9810155,35.17066103,부산 사상구 사상로285번길 28,http://place.map.kakao.com/659831500,kakao_local_search
+1133849475,치킨뱅크,음식,FD6,730.4,128.9805515,35.1718041,부산 사상구 삼덕로46번안길 11,http://place.map.kakao.com/1133849475,kakao_local_search
+447664948,꼬야,음식,FD6,731.9,128.9812527,35.16894942,부산 사상구 사상로269번길 17,http://place.map.kakao.com/447664948,kakao_local_search
+8249298,남해횟집,음식,FD6,733.9,128.9799729,35.17274358,부산 사상구 사상로309번길 62,http://place.map.kakao.com/8249298,kakao_local_search
+15797180,이모식당,음식,FD6,738.6,128.9807337,35.1666464,부산 사상구 광장로37번길 83,http://place.map.kakao.com/15797180,kakao_local_search
+1436532894,본도시락 부산사상점,음식,FD6,739.6,128.981226,35.16802796,부산 사상구 운산로 42,http://place.map.kakao.com/1436532894,kakao_local_search
+1813266068,청해안꼼장어,음식,FD6,739.6,128.980935,35.16707026,부산 사상구 낙동대로1210번길 78,http://place.map.kakao.com/1813266068,kakao_local_search
+1186682716,GS25 괘법LH점,편의점,CS2,740,128.9809323,35.16705228,부산 사상구 낙동대로1210번길 78,http://place.map.kakao.com/1186682716,kakao_local_search
+21443708,또와손칼국수,음식,FD6,740.8,128.9811929,35.17046258,부산 사상구 사상로285번길 25,http://place.map.kakao.com/21443708,kakao_local_search
+701208441,CU 괘법센텀점,편의점,CS2,741.1,128.9797904,35.16521634,부산 사상구 광장로21번길 46,http://place.map.kakao.com/701208441,kakao_local_search
+1039635914,커피맥주오늘도한잔,카페,CE7,741.7,128.98136,35.16893956,부산 사상구 사상로269번길 15,http://place.map.kakao.com/1039635914,kakao_local_search
+384561617,난바우동 사상점,음식,FD6,741.8,128.9813645,35.16907917,부산 사상구 사상로269번길 14,http://place.map.kakao.com/384561617,kakao_local_search
+24728046,한내마을 행복센터,카페,CE7,745.8,128.9812954,35.17025633,부산 사상구 사상로277번길 22-9,http://place.map.kakao.com/24728046,kakao_local_search
+19699032,오돌족발,음식,FD6,745.9,128.9809895,35.17126524,부산 사상구 삼덕로46번길 64,http://place.map.kakao.com/19699032,kakao_local_search
+1118058184,먹고마시고,음식,FD6,746.8,128.9813819,35.16979712,부산 사상구 사상로277번길 18,http://place.map.kakao.com/1118058184,kakao_local_search
+980013748,화락 사상본점,음식,FD6,747.2,128.9811014,35.16728022,부산 사상구 낙동대로1210번길 79,http://place.map.kakao.com/980013748,kakao_local_search
+16949895,따따붓따,음식,FD6,748.8,128.9813265,35.17027024,부산 사상구 사상로277번길 22-9,http://place.map.kakao.com/16949895,kakao_local_search
+5616225,리얼식단 부산사상점,음식,FD6,748.8,128.9810402,35.16706674,부산 사상구 낙동대로1210번길 80,http://place.map.kakao.com/5616225,kakao_local_search
+564159904,더그래잇,음식,FD6,748.8,128.9810402,35.16706674,부산 사상구 낙동대로1210번길 80,http://place.map.kakao.com/564159904,kakao_local_search
+764283240,안안,음식,FD6,748.9,128.9809884,35.17135358,부산 사상구 삼덕로46번길 62,http://place.map.kakao.com/764283240,kakao_local_search
+1641352749,오복떡방앗간,음식,FD6,749.5,128.9807966,35.17177396,부산 사상구 삼덕로46번안길 7,http://place.map.kakao.com/1641352749,kakao_local_search
+1902545636,이마트 사상점 주차장,주차,PK6,750.2,128.9788667,35.16423654,부산 사상구 광장로 17,http://place.map.kakao.com/1902545636,kakao_local_search
+1731160147,대박전,음식,FD6,750.9,128.9814215,35.16984423,부산 사상구 사상로277번길 18,http://place.map.kakao.com/1731160147,kakao_local_search
+1621394517,키무카츠,음식,FD6,751.6,128.9788887,35.16423618,부산 사상구 광장로 17,http://place.map.kakao.com/1621394517,kakao_local_search
+636747166,앤티앤스프레즐 이마트사상점,음식,FD6,751.6,128.9788887,35.16423618,부산 사상구 광장로 17,http://place.map.kakao.com/636747166,kakao_local_search
+29045361,마켓로커스 이마트사상점,음식,FD6,751.6,128.9788887,35.16423618,부산 사상구 광장로 17,http://place.map.kakao.com/29045361,kakao_local_search
+575194912,고향집,음식,FD6,751.6,128.9788887,35.16423618,부산 사상구 광장로 17,http://place.map.kakao.com/575194912,kakao_local_search
+2055063912,빨봉분식 이마트사상점,음식,FD6,754.2,128.9788924,35.16420728,부산 사상구 광장로 17,http://place.map.kakao.com/2055063912,kakao_local_search
+99904383,한신해물천국,음식,FD6,754.4,128.9811589,35.16720899,부산 사상구 낙동대로1210번길 81,http://place.map.kakao.com/99904383,kakao_local_search
+1356055832,행운도야지,음식,FD6,754.6,128.9810127,35.17145051,부산 사상구 삼덕로46번길 60,http://place.map.kakao.com/1356055832,kakao_local_search
+1447566570,덕포분식,음식,FD6,755.2,128.9810318,35.17142226,부산 사상구 삼덕로46번길 60,http://place.map.kakao.com/1447566570,kakao_local_search
+7884849,배스킨라빈스 사상이마트점,음식,FD6,756.2,128.9788738,35.16416793,부산 사상구 광장로 17,http://place.map.kakao.com/7884849,kakao_local_search
+2026418054,뉴욕버거 사상점,음식,FD6,756.3,128.9788705,35.16416438,부산 사상구 광장로 17,http://place.map.kakao.com/2026418054,kakao_local_search
+408878898,사상갈비,음식,FD6,757.1,128.9808162,35.16638101,부산 사상구 광장로37번길 77,http://place.map.kakao.com/408878898,kakao_local_search
+15759664,이디야커피 사상이마트점,카페,CE7,757.1,128.9788669,35.16415182,부산 사상구 광장로 17,http://place.map.kakao.com/15759664,kakao_local_search
+17710705,시골집명품석갈비,음식,FD6,759.4,128.9811468,35.16702535,부산 사상구 낙동대로1210번길 82,http://place.map.kakao.com/17710705,kakao_local_search
+15529347,정원,음식,FD6,760.3,128.9804895,35.17250443,부산 사상구 사상로309번길 51,http://place.map.kakao.com/15529347,kakao_local_search
+1327474412,묵은지고등어&갈치찜닭킹,음식,FD6,762.8,128.9815745,35.16963536,부산 사상구 사상로277번길 13,http://place.map.kakao.com/1327474412,kakao_local_search
+21434004,서울떡집,음식,FD6,763.5,128.9813161,35.17092647,부산 사상구 사상로285번길 24-7,http://place.map.kakao.com/21434004,kakao_local_search
+240329915,오리가,음식,FD6,764.2,128.9808157,35.16622691,부산 사상구 광장로37번길 73,http://place.map.kakao.com/240329915,kakao_local_search
+584231406,추억의길,음식,FD6,764.5,128.980418,35.17268043,부산 사상구 사상로309번길 54,http://place.map.kakao.com/584231406,kakao_local_search
+13568871,사상꼬리집,음식,FD6,765.5,128.9805957,35.16584481,부산 사상구 사상로233번길 38-3,http://place.map.kakao.com/13568871,kakao_local_search
+371027992,돼지게티 부산사상점,음식,FD6,765.8,128.9812918,35.16721402,부산 사상구 낙동대로1210번길 83,http://place.map.kakao.com/371027992,kakao_local_search
+20629642,괘법르네시떼역 부산김해경전철,대중교통,SW8,768.3,128.9776582,35.16327219,부산 사상구 광장로 9,http://place.map.kakao.com/20629642,kakao_local_search
+685848655,달달한카스테라,음식,FD6,769.4,128.9816321,35.16979303,부산 사상구 사상로277번길 14,http://place.map.kakao.com/685848655,kakao_local_search
+152011328,사상휴계소,음식,FD6,769.7,128.9808425,35.16615618,부산 사상구 광장로37번길 71,http://place.map.kakao.com/152011328,kakao_local_search
+2048118078,또와분식,음식,FD6,774.1,128.9812337,35.17146672,부산 사상구 사상로293번길 32,http://place.map.kakao.com/2048118078,kakao_local_search
+1948057735,우리할매떡볶이 부산사상점,음식,FD6,774.3,128.9816197,35.16806477,부산 사상구 운산로 47,http://place.map.kakao.com/1948057735,kakao_local_search
+238849132,만원의행복,음식,FD6,774.6,128.9817059,35.169626,부산 사상구 사상로277번길 11,http://place.map.kakao.com/238849132,kakao_local_search
+15888504,테마호프,음식,FD6,776,128.9810479,35.16638893,부산 사상구 사상로243번길 23,http://place.map.kakao.com/15888504,kakao_local_search
+1400934699,육마당,음식,FD6,777.4,128.9806289,35.16567484,부산 사상구 사상로233번길 40,http://place.map.kakao.com/1400934699,kakao_local_search
+25082328,행님아 생뒷고기묵고가자,음식,FD6,777.7,128.98174,35.16962905,부산 사상구 사상로277번길 11,http://place.map.kakao.com/25082328,kakao_local_search
+16723474,푸른통닭,음식,FD6,777.7,128.9815757,35.17059059,부산 사상구 사상로285번길 20,http://place.map.kakao.com/16723474,kakao_local_search
+1623376140,프로사브작,음식,FD6,778.2,128.9816624,35.16805777,부산 사상구 운산로 47,http://place.map.kakao.com/1623376140,kakao_local_search
+40163148,사상1번가 사상점,음식,FD6,778.6,128.980902,35.1660732,부산 사상구 광장로37번길 69,http://place.map.kakao.com/40163148,kakao_local_search
+27275218,맛나감자탕 괘법점,음식,FD6,779.4,128.9815835,35.16765623,부산 사상구 운산로 48,http://place.map.kakao.com/27275218,kakao_local_search
+10529754,신바람식당,음식,FD6,780.3,128.9801443,35.1650141,부산 사상구 사상로223번길 56,http://place.map.kakao.com/10529754,kakao_local_search
+1644599234,덮앤돈 사상점,음식,FD6,780.5,128.9817611,35.16972873,부산 사상구 사상로277번길 12,http://place.map.kakao.com/1644599234,kakao_local_search
+1469491691,옐로우밀크티,카페,CE7,781.8,128.9812351,35.17166225,부산 사상구 삼덕로46번길 51,http://place.map.kakao.com/1469491691,kakao_local_search
+917211649,세린푸드,음식,FD6,782.3,128.9817755,35.16978076,부산 사상구 사상로277번길 12,http://place.map.kakao.com/917211649,kakao_local_search
+10433472,삼주오비,음식,FD6,782.3,128.9807999,35.17245249,부산 사상구 사상로309번길 45,http://place.map.kakao.com/10433472,kakao_local_search
+732971778,영쑤기네 호프,음식,FD6,783.3,128.981821,35.16903024,부산 사상구 사상로269번길 8,http://place.map.kakao.com/732971778,kakao_local_search
+427547608,장흥회센터,음식,FD6,784.3,128.9818312,35.16900034,부산 사상구 사상로269번길 8,http://place.map.kakao.com/427547608,kakao_local_search
+1302591517,창녕식당,음식,FD6,785.7,128.9818346,35.16954639,부산 사상구 사상로277번길 9,http://place.map.kakao.com/1302591517,kakao_local_search
+1366137287,달그락 사상점,음식,FD6,786.2,128.9811767,35.16640304,부산 사상구 사상로243번길 21,http://place.map.kakao.com/1366137287,kakao_local_search
+1082176056,한번가보자 란이산곰장어,음식,FD6,786.4,128.9818405,35.16956162,부산 사상구 사상로277번길 9,http://place.map.kakao.com/1082176056,kakao_local_search
+16727277,태종횟집,음식,FD6,786.6,128.9816363,35.17073739,부산 사상구 사상로285번길 20-3,http://place.map.kakao.com/16727277,kakao_local_search
+1202967684,해피키친,음식,FD6,788.7,128.980718,35.17269354,부산 사상구 사상로309번길 48,http://place.map.kakao.com/1202967684,kakao_local_search
+21443062,부광통닭,음식,FD6,789.5,128.9811797,35.17195694,부산 사상구 삼덕로46번길 48,http://place.map.kakao.com/21443062,kakao_local_search
+21978983,마실,카페,CE7,789.5,128.9795217,35.16427269,부산 사상구 사상로211번길 76,http://place.map.kakao.com/21978983,kakao_local_search
+620864091,퍼19,음식,FD6,791.1,128.9817421,35.17052658,부산 사상구 사상로285번길 16,http://place.map.kakao.com/620864091,kakao_local_search
+471534691,아이싱싱회,음식,FD6,791.7,128.9808886,35.16579316,부산 사상구 광장로37번길 63,http://place.map.kakao.com/471534691,kakao_local_search
+21301438,명지횟집,음식,FD6,793.1,128.9816662,35.17088469,부산 사상구 사상로285번길 20-7,http://place.map.kakao.com/21301438,kakao_local_search
+98212748,후라이드참잘하는집 사상모라점,음식,FD6,793.3,128.9816104,35.16722683,부산 사상구 낙동대로1210번길 89,http://place.map.kakao.com/98212748,kakao_local_search
+1768218838,황제쟁반짜장,음식,FD6,793.9,128.9818174,35.1703298,부산 사상구 사상로285번길 13,http://place.map.kakao.com/1768218838,kakao_local_search
+20596041,콘티민영주차장,주차,PK6,795.3,128.9819461,35.16884976,부산 사상구 덕포동 429-4,http://place.map.kakao.com/20596041,kakao_local_search
+1121885919,GS25 사상초점,편의점,CS2,796.5,128.9817852,35.16769258,부산 사상구 운산로 52,http://place.map.kakao.com/1121885919,kakao_local_search
+1528768121,인나포차,음식,FD6,798.4,128.9819733,35.16956215,부산 사상구 사상로277번길 7,http://place.map.kakao.com/1528768121,kakao_local_search
+21533879,김해통닭,음식,FD6,799.7,128.981697,35.17102207,부산 사상구 사상로285번길 20-9,http://place.map.kakao.com/21533879,kakao_local_search
+557760303,장수촌,음식,FD6,799.9,128.9819904,35.16873278,부산 사상구 사상로 267,http://place.map.kakao.com/557760303,kakao_local_search
+1085488824,라임,음식,FD6,800.2,128.9819275,35.16817238,부산 사상구 사상로 261,http://place.map.kakao.com/1085488824,kakao_local_search
+16406960,목포서월선홍어,음식,FD6,802,128.9820012,35.16859022,부산 사상구 사상로 265-1,http://place.map.kakao.com/16406960,kakao_local_search
+640856285,수제만두,음식,FD6,803,128.9812277,35.17216793,부산 사상구 삼덕로46번길 44,http://place.map.kakao.com/640856285,kakao_local_search
+987499044,정성카츠 괘법점,음식,FD6,804.1,128.9817226,35.16719345,부산 사상구 낙동대로1210번길 91,http://place.map.kakao.com/987499044,kakao_local_search
+1532218069,유성자율식당,음식,FD6,805.2,128.9775537,35.17545329,부산 사상구 낙동대로1292번길 15,http://place.map.kakao.com/1532218069,kakao_local_search
+739134965,땡기는맛집,음식,FD6,805.8,128.9819147,35.17049402,부산 사상구 사상로285번길 14,http://place.map.kakao.com/739134965,kakao_local_search
+16726402,우리기사식당,음식,FD6,805.8,128.9804697,35.16499255,부산 사상구 사상로223번길 52,http://place.map.kakao.com/16726402,kakao_local_search
+25760281,강변보리밥,음식,FD6,805.9,128.9772347,35.16268884,부산 사상구 광장로 6,http://place.map.kakao.com/25760281,kakao_local_search
+209040488,커피로만 사상괘법점,카페,CE7,806.4,128.9819022,35.1677177,부산 사상구 운산로 52,http://place.map.kakao.com/209040488,kakao_local_search
+37695332,춘하추동,음식,FD6,808.8,128.9819822,35.17033881,부산 사상구 사상로285번길 11,http://place.map.kakao.com/37695332,kakao_local_search
+262967489,제주옥탑 부산사상점,음식,FD6,809.4,128.9809554,35.16556136,부산 사상구 사상로223번길 40,http://place.map.kakao.com/262967489,kakao_local_search
+856592929,엄마손김밥,음식,FD6,809.7,128.9819164,35.16762735,부산 사상구 사상로 257,http://place.map.kakao.com/856592929,kakao_local_search
+24266873,하트커피숍,카페,CE7,810.2,128.9810241,35.17264258,부산 사상구 사상로309번길 42,http://place.map.kakao.com/24266873,kakao_local_search
+1069088799,마미키친,음식,FD6,810.9,128.9798039,35.16423744,부산 사상구 사상로211번길 72,http://place.map.kakao.com/1069088799,kakao_local_search
+1506977369,미감,음식,FD6,811.1,128.9798095,35.16424005,부산 사상구 사상로211번길 72,http://place.map.kakao.com/1506977369,kakao_local_search
+21562763,사상커피숍,카페,CE7,811.3,128.9821259,35.16893243,부산 사상구 사상로 269,http://place.map.kakao.com/21562763,kakao_local_search
+11119751,수정족발,음식,FD6,811.4,128.9821068,35.16968342,부산 사상구 사상로277번길 6,http://place.map.kakao.com/11119751,kakao_local_search
+1483746979,늘봄소주까페,음식,FD6,811.5,128.9821196,35.16953272,부산 사상구 사상로277번길 5,http://place.map.kakao.com/1483746979,kakao_local_search
+1192926686,수맥집 사상점,음식,FD6,811.7,128.9809521,35.16551455,부산 사상구 사상로223번길 40,http://place.map.kakao.com/1192926686,kakao_local_search
+1103744679,봉자네뒷고기,음식,FD6,811.9,128.9820522,35.17014662,부산 사상구 사상로277번길 10-15,http://place.map.kakao.com/1103744679,kakao_local_search
+363413305,흥팟쌀국수,음식,FD6,812,128.9814088,35.1720334,부산 사상구 삼덕로46번길 45,http://place.map.kakao.com/363413305,kakao_local_search
+1594988146,이마트24 사상파밀리아점,편의점,CS2,812.2,128.9811934,35.16587288,부산 사상구 광장로37번길 66,http://place.map.kakao.com/1594988146,kakao_local_search
+16231046,춘자네해물아구찜,음식,FD6,812.8,128.9812451,35.17234428,부산 사상구 삼덕로46번길 40,http://place.map.kakao.com/16231046,kakao_local_search
+216953667,오서방호프,음식,FD6,813,128.9811956,35.1724289,부산 사상구 사상로309번길 39,http://place.map.kakao.com/216953667,kakao_local_search
+16437151,웰빙한방 왕족발,음식,FD6,813.3,128.9817295,35.17136488,부산 사상구 사상로293번길 22,http://place.map.kakao.com/16437151,kakao_local_search
+201467707,괘법주차장,주차,PK6,813.6,128.9814761,35.16635038,부산 사상구 사상로243번길 17,http://place.map.kakao.com/201467707,kakao_local_search
+42712162,곰커피숍,카페,CE7,816.3,128.9821838,35.16901349,부산 사상구 사상로 271,http://place.map.kakao.com/42712162,kakao_local_search
+589580093,꼬봉이,음식,FD6,816.6,128.9813818,35.17218704,부산 사상구 삼덕로46번길 41,http://place.map.kakao.com/589580093,kakao_local_search
+18841247,세븐일레븐 부산덕포공단점,편의점,CS2,816.7,128.9798389,35.17409753,부산 사상구 삼덕로 28,http://place.map.kakao.com/18841247,kakao_local_search
+442492156,컵넛 부산덕포공단점,카페,CE7,817.3,128.979925,35.17402764,부산 사상구 삼덕로 28,http://place.map.kakao.com/442492156,kakao_local_search
+270691078,24시홀인원주차장,주차,PK6,817.4,128.9806007,35.16496338,부산 사상구 사상로223번길 40,http://place.map.kakao.com/270691078,kakao_local_search
+1988502834,화정식당,음식,FD6,817.8,128.9820595,35.17044569,부산 사상구 사상로285번길 10,http://place.map.kakao.com/1988502834,kakao_local_search
+8471898,은하커피숍,카페,CE7,818.3,128.9818839,35.16718991,부산 사상구 낙동대로1210번길 93,http://place.map.kakao.com/8471898,kakao_local_search
+14982844,정재운칼국수,음식,FD6,818.8,128.9794038,35.1638024,부산 사상구 광장로21번길 14,http://place.map.kakao.com/14982844,kakao_local_search
+20349220,덕포숯불갈비,음식,FD6,819.6,128.9818071,35.1713537,부산 사상구 사상로293번길 20,http://place.map.kakao.com/20349220,kakao_local_search
+2007096302,이시봉족발보쌈,음식,FD6,820.4,128.9809789,35.16539696,부산 사상구 사상로223번길 40,http://place.map.kakao.com/2007096302,kakao_local_search
+890791452,꼬들대패 덕포점,음식,FD6,822.1,128.9822444,35.16938558,부산 사상구 사상로 275,http://place.map.kakao.com/890791452,kakao_local_search
+1592862357,호두꿈꽃,음식,FD6,822.1,128.9822444,35.16938558,부산 사상구 사상로 275,http://place.map.kakao.com/1592862357,kakao_local_search
+16347535,포항가자미물회,음식,FD6,822.6,128.9822424,35.1695262,부산 사상구 사상로 275-1,http://place.map.kakao.com/16347535,kakao_local_search
+16543388,호복아구찜,음식,FD6,823.7,128.982241,35.16969474,부산 사상구 사상로277번길 4,http://place.map.kakao.com/16543388,kakao_local_search
+16233893,삼천포 숯불장어구이,음식,FD6,824.3,128.9809692,35.16531602,부산 사상구 사상로223번길 40,http://place.map.kakao.com/16233893,kakao_local_search
+506045489,조은식당,음식,FD6,825.6,128.9814389,35.17227802,부산 사상구 삼덕로46번길 39,http://place.map.kakao.com/506045489,kakao_local_search
+639056579,목구멍 사상점,음식,FD6,825.6,128.9811732,35.16558303,부산 사상구 사상로233번길 29,http://place.map.kakao.com/639056579,kakao_local_search
+21424168,상록수,음식,FD6,828.3,128.9820075,35.16722033,부산 사상구 사상로 251,http://place.map.kakao.com/21424168,kakao_local_search
+17714780,멕시카나치킨 한신점,음식,FD6,828.6,128.9810036,35.16528662,부산 사상구 사상로223번길 40,http://place.map.kakao.com/17714780,kakao_local_search
+163368127,중앙식당,음식,FD6,828.6,128.9777657,35.17559672,부산 사상구 낙동대로1292번길 19,http://place.map.kakao.com/163368127,kakao_local_search
+17083971,60년대식소금구이,음식,FD6,828.7,128.9820166,35.1672346,부산 사상구 사상로 251,http://place.map.kakao.com/17083971,kakao_local_search
+1381353804,초이스커피,카페,CE7,829.9,128.9820274,35.16722451,부산 사상구 사상로 251,http://place.map.kakao.com/1381353804,kakao_local_search
+14644361,아방궁커피숍,카페,CE7,830,128.982226,35.17029697,부산 사상구 사상로285번길 5,http://place.map.kakao.com/14644361,kakao_local_search
+17052381,어디고,음식,FD6,830.3,128.9822313,35.17029058,부산 사상구 사상로285번길 5,http://place.map.kakao.com/17052381,kakao_local_search
+2022275700,리수스과수원 사상점,카페,CE7,831,128.9811707,35.16547854,부산 사상구 광장로37번길 56,http://place.map.kakao.com/2022275700,kakao_local_search
+1565011662,삼락생태공원 제3주차장,주차,PK6,831,128.9698181,35.17608675,부산 사상구 삼락동 29-20,http://place.map.kakao.com/1565011662,kakao_local_search
+1851373224,계몽,음식,FD6,831.1,128.9809629,35.16518995,부산 사상구 사상로223번길 40,http://place.map.kakao.com/1851373224,kakao_local_search
+1624997452,덕포소주방,음식,FD6,831.7,128.9823315,35.16967073,부산 사상구 사상로 277,http://place.map.kakao.com/1624997452,kakao_local_search
+83330193,바로바로횟집,음식,FD6,832.5,128.9811666,35.16544526,부산 사상구 광장로37번길 56,http://place.map.kakao.com/83330193,kakao_local_search
+786237828,뉴붐바이 스파이스뷰,음식,FD6,833.1,128.9794453,35.16365754,부산 사상구 광장로21번길 12,http://place.map.kakao.com/786237828,kakao_local_search
+25506176,린두깜뿡,음식,FD6,834.3,128.9794449,35.16364312,부산 사상구 광장로21번길 12,http://place.map.kakao.com/25506176,kakao_local_search
+1184106112,작은어촌,음식,FD6,834.4,128.9800879,35.16418053,부산 사상구 사상로211번길 68,http://place.map.kakao.com/1184106112,kakao_local_search
+13011199,미쳐버린파닭 신라대점,음식,FD6,835.2,128.982365,35.16856624,부산 사상구 사상로 268,http://place.map.kakao.com/13011199,kakao_local_search
+1707510406,캣마스크,카페,CE7,836.3,128.9808645,35.16497889,부산 사상구 사상로223번길 40,http://place.map.kakao.com/1707510406,kakao_local_search
+1132957813,다모아술고파,음식,FD6,836.4,128.9814863,35.17242414,부산 사상구 사상로309번길 31,http://place.map.kakao.com/1132957813,kakao_local_search
+20517043,사상경찰서 공영주차장,주차,PK6,836.4,128.9795739,35.17457408,부산 사상구 덕포동 431,http://place.map.kakao.com/20517043,kakao_local_search
+1433504706,올나잇데이,카페,CE7,836.7,128.9813229,35.16559861,부산 사상구 사상로233번길 27,http://place.map.kakao.com/1433504706,kakao_local_search
+91275258,명가식당,음식,FD6,836.9,128.9821176,35.1710323,부산 사상구 사상로293번길 13-1,http://place.map.kakao.com/91275258,kakao_local_search
+1705571339,토이토이바켄,카페,CE7,838.1,128.9822837,35.17045824,부산 사상구 사상로285번길 6,http://place.map.kakao.com/1705571339,kakao_local_search
+1509223338,충무해물포차,음식,FD6,839.7,128.9810193,35.16511874,부산 사상구 사상로223번길 40,http://place.map.kakao.com/1509223338,kakao_local_search
+1404945635,블루샥 덕포점,카페,CE7,842,128.9820877,35.16699733,부산 사상구 사상로 249,http://place.map.kakao.com/1404945635,kakao_local_search
+1543385484,완수고기 덕포점,음식,FD6,842.3,128.9824675,35.16894306,부산 사상구 사상로 270,http://place.map.kakao.com/1543385484,kakao_local_search
+10736584,장수원,음식,FD6,842.4,128.9813976,35.16560459,부산 사상구 사상로233번길 25,http://place.map.kakao.com/10736584,kakao_local_search
+23981141,가람주차장,주차,PK6,842.8,128.9819678,35.16666946,부산 사상구 괘법동 523-16,http://place.map.kakao.com/23981141,kakao_local_search
+1816934714,캄보디아식당,음식,FD6,842.9,128.9815895,35.1723819,부산 사상구 사상로309번길 29,http://place.map.kakao.com/1816934714,kakao_local_search
+20388935,삼락생태공원 P8주차장,주차,PK6,845.1,128.9727574,35.16155338,부산 사상구 삼락동 732,http://place.map.kakao.com/20388935,kakao_local_search
+25701425,도야족발 부산사상점,음식,FD6,845.2,128.9812052,35.1652725,부산 사상구 광장로37번길 52,http://place.map.kakao.com/25701425,kakao_local_search
+472294498,초연,카페,CE7,848.8,128.9821363,35.16691903,부산 사상구 사상로 247-1,http://place.map.kakao.com/472294498,kakao_local_search
+15858904,제일식당,음식,FD6,849.4,128.9822541,35.17104809,부산 사상구 사상로293번길 11,http://place.map.kakao.com/15858904,kakao_local_search
+597502962,카페309,카페,CE7,849.5,128.9817054,35.17231872,부산 사상구 사상로309번길 27,http://place.map.kakao.com/597502962,kakao_local_search
+411671431,CU 덕포고려점,편의점,CS2,850.2,128.9825551,35.16934535,부산 사상구 사상로 276,http://place.map.kakao.com/411671431,kakao_local_search
+706928141,맘스터치 부산괘법점,음식,FD6,850.3,128.9823355,35.16748532,부산 사상구 사상로 254,http://place.map.kakao.com/706928141,kakao_local_search
+1666145288,원조덕포꼬리집,음식,FD6,850.5,128.9825608,35.16921549,부산 사상구 사상로 274,http://place.map.kakao.com/1666145288,kakao_local_search
+915348368,옛날보리밥&양푼동태찌개,음식,FD6,851.1,128.9823442,35.16748247,부산 사상구 사상로 254,http://place.map.kakao.com/915348368,kakao_local_search
+1294161570,유정다방,카페,CE7,851.6,128.9817065,35.17236196,부산 사상구 사상로309번길 27,http://place.map.kakao.com/1294161570,kakao_local_search
+1612248020,돈코모,음식,FD6,851.8,128.9810539,35.16496137,부산 사상구 사상로223번길 40,http://place.map.kakao.com/1612248020,kakao_local_search
+1452477975,섬진강횟집,음식,FD6,853.4,128.9816969,35.17241709,부산 사상구 사상로309번길 27,http://place.map.kakao.com/1452477975,kakao_local_search
+2002395191,달구회관,음식,FD6,853.6,128.9825058,35.17020408,부산 사상구 사상로 283,http://place.map.kakao.com/2002395191,kakao_local_search
+1521284591,승승삼겹 괘법점,음식,FD6,853.9,128.9825937,35.16939699,부산 사상구 사상로 276-1,http://place.map.kakao.com/1521284591,kakao_local_search
+678136048,그레이핍플 사상괘법점,카페,CE7,854.5,128.9809171,35.16475093,부산 사상구 사상로223번길 43,http://place.map.kakao.com/678136048,kakao_local_search
+16870559,황제식당,음식,FD6,854.7,128.9823803,35.17082254,부산 사상구 사상로 289-6,http://place.map.kakao.com/16870559,kakao_local_search
+941248905,호돌이갈비,음식,FD6,856,128.9824933,35.17041336,부산 사상구 사상로 285,http://place.map.kakao.com/941248905,kakao_local_search
+1864531981,꾸이파관,음식,FD6,856.6,128.9816489,35.17256567,부산 사상구 사상로309번길 30,http://place.map.kakao.com/1864531981,kakao_local_search
+435940836,태림생삽겹살,음식,FD6,857,128.9815365,35.16553744,부산 사상구 사상로233번길 21-4,http://place.map.kakao.com/435940836,kakao_local_search
+999377528,은하수,음식,FD6,858.2,128.982635,35.16951347,부산 사상구 사상로 278,http://place.map.kakao.com/999377528,kakao_local_search
+1550616382,껌꾸에미엔떠이,음식,FD6,860.3,128.9814135,35.17299577,부산 사상구 삼덕로46번길 26,http://place.map.kakao.com/1550616382,kakao_local_search
+946071071,곰,카페,CE7,861.6,128.9826668,35.16960486,부산 사상구 사상로 278-1,http://place.map.kakao.com/946071071,kakao_local_search
+579811150,죽이야기 부산덕포점,음식,FD6,862.8,128.9818499,35.1723488,부산 사상구 사상로309번길 25,http://place.map.kakao.com/579811150,kakao_local_search
+25130915,착한낙지 사상직영점,음식,FD6,866.4,128.9797572,35.16348662,부산 사상구 광장로 25,http://place.map.kakao.com/25130915,kakao_local_search
+1558179623,주거지전용 주차장,주차,PK6,867.8,128.9815831,35.17288666,부산 사상구 덕포동 419-2,http://place.map.kakao.com/1558179623,kakao_local_search
+325661131,피자알볼로 사상점,음식,FD6,868.6,128.9825262,35.16742813,부산 사상구 운산로 56,http://place.map.kakao.com/325661131,kakao_local_search
+25744858,토담참숯닭갈비 부산본점,음식,FD6,868.7,128.9812393,35.16491508,부산 사상구 사상로223번길 34,http://place.map.kakao.com/25744858,kakao_local_search
+1707596283,진가왕칼국수,음식,FD6,869.1,128.9818162,35.1725404,부산 사상구 사상로309번길 26,http://place.map.kakao.com/1707596283,kakao_local_search
+205413065,하늘커피숍,카페,CE7,869.8,128.9824663,35.16717948,부산 사상구 사상로250번길 1,http://place.map.kakao.com/205413065,kakao_local_search
+142340627,세븐일레븐 부산사상원룸점,편의점,CS2,869.8,128.9817584,35.16563834,부산 사상구 사상로233번길 19,http://place.map.kakao.com/142340627,kakao_local_search
+966192157,맛있는떡볶이,음식,FD6,870,128.981825,35.17254386,부산 사상구 사상로309번길 26,http://place.map.kakao.com/966192157,kakao_local_search
+1857905786,스토리아지트,카페,CE7,870,128.981258,35.16491658,부산 사상구 사상로223번길 34,http://place.map.kakao.com/1857905786,kakao_local_search
+14704544,올인커피점,카페,CE7,870.4,128.9824527,35.16711572,부산 사상구 사상로250번길 1,http://place.map.kakao.com/14704544,kakao_local_search
+16316971,선미식당,음식,FD6,872.1,128.9815744,35.17297872,부산 사상구 삼덕로46번길 23,http://place.map.kakao.com/16316971,kakao_local_search
+864338532,초원포차,음식,FD6,872.6,128.980423,35.16397138,부산 사상구 사상로211번길 57,http://place.map.kakao.com/864338532,kakao_local_search
+1846078653,이모네양곱창,음식,FD6,873,128.9810307,35.16459407,부산 사상구 광장로37번길 35,http://place.map.kakao.com/1846078653,kakao_local_search
+1847123316,서울이모네,음식,FD6,874.2,128.9810303,35.16457515,부산 사상구 광장로37번길 35,http://place.map.kakao.com/1847123316,kakao_local_search
+16465348,맥주공장 소주창고,음식,FD6,876.7,128.9815955,35.17303335,부산 사상구 삼덕로46번길 23,http://place.map.kakao.com/16465348,kakao_local_search
+11528613,모닭불 본점,음식,FD6,878.5,128.9810105,35.16448626,부산 사상구 광장로37번길 33,http://place.map.kakao.com/11528613,kakao_local_search
+863539733,호야족발,음식,FD6,878.7,128.9825213,35.17125189,부산 사상구 사상로293번길 4,http://place.map.kakao.com/863539733,kakao_local_search
+1668984214,사상솥뚜껑,음식,FD6,879.4,128.9814002,35.16494219,부산 사상구 사상로223번길 32,http://place.map.kakao.com/1668984214,kakao_local_search
+302711994,하삼동커피 덕포시장점,카페,CE7,879.7,128.9826533,35.17085772,부산 사상구 사상로 291,http://place.map.kakao.com/302711994,kakao_local_search
+982508197,CU 괘법대원점,편의점,CS2,880.5,128.9823183,35.16646186,부산 사상구 사상로 243,http://place.map.kakao.com/982508197,kakao_local_search
+2098547243,태양호프,음식,FD6,880.7,128.9823194,35.16646004,부산 사상구 사상로 243,http://place.map.kakao.com/2098547243,kakao_local_search
+131785805,밀양돼지찌개,음식,FD6,881.3,128.9785533,35.16253483,부산 사상구 광장로 20,http://place.map.kakao.com/131785805,kakao_local_search
+19206125,CU 삼락공단점,편의점,CS2,882.5,128.9814832,35.17329022,부산 사상구 사상로319번길 37,http://place.map.kakao.com/19206125,kakao_local_search
+205252886,닭꼬치스페이스,음식,FD6,884.3,128.9828364,35.17026175,부산 사상구 사상로 286,http://place.map.kakao.com/205252886,kakao_local_search
+139138359,짜마반점 사상점,음식,FD6,885.1,128.9827067,35.16740805,부산 사상구 운산로 60,http://place.map.kakao.com/139138359,kakao_local_search
+14616190,유림커피숍,카페,CE7,885.5,128.9827099,35.16740349,부산 사상구 운산로 60,http://place.map.kakao.com/14616190,kakao_local_search
+19330577,삼겹나라 덕포본점,음식,FD6,886.6,128.9820565,35.17249321,부산 사상구 사상로309번길 24,http://place.map.kakao.com/19330577,kakao_local_search
+26918228,칭구짬뽕 사상점,음식,FD6,890.3,128.9826102,35.16691128,부산 사상구 사상로250번길 4,http://place.map.kakao.com/26918228,kakao_local_search
+20589273,경남주차장,주차,PK6,890.5,128.9828823,35.17038716,부산 사상구 사상로 288,http://place.map.kakao.com/20589273,kakao_local_search
+916681054,이가네칼국수,음식,FD6,891,128.9797453,35.16317681,부산 사상구 광장로 27,http://place.map.kakao.com/916681054,kakao_local_search
+19386905,붐바이스파이스뷰,음식,FD6,891,128.9797453,35.16317681,부산 사상구 광장로 27,http://place.map.kakao.com/19386905,kakao_local_search
+33653726,아로큐안2,음식,FD6,891.8,128.9822178,35.17231214,부산 사상구 사상로309번길 19,http://place.map.kakao.com/33653726,kakao_local_search
+12056162,삼락재첩국,음식,FD6,892.3,128.9821909,35.16591603,부산 사상구 사상로233번길 10,http://place.map.kakao.com/12056162,kakao_local_search
+122966885,영덕삼겹살,음식,FD6,892.6,128.9812354,35.16452494,부산 사상구 광장로37번길 36,http://place.map.kakao.com/122966885,kakao_local_search
+1366067473,수연커피숖,카페,CE7,893.4,128.9827115,35.16710517,부산 사상구 사상로250번길 5,http://place.map.kakao.com/1366067473,kakao_local_search
+889745309,가야밀면칼국수 덕포점,음식,FD6,896.1,128.9829332,35.17044941,부산 사상구 사상로 288-1,http://place.map.kakao.com/889745309,kakao_local_search
+16697063,가마솥돼지국밥,음식,FD6,896.1,128.9816737,35.17326998,부산 사상구 사상로319번길 33,http://place.map.kakao.com/16697063,kakao_local_search
+140611981,천일각,음식,FD6,896.1,128.9816737,35.17326998,부산 사상구 사상로319번길 33,http://place.map.kakao.com/140611981,kakao_local_search
+513113557,개미집 사상점,음식,FD6,897.4,128.9784113,35.16228842,부산 사상구 광장로20번길 8,http://place.map.kakao.com/513113557,kakao_local_search
+993143590,여름아냉면먹자겨울에옹심이칼국수,음식,FD6,898.3,128.9820845,35.16559876,부산 사상구 사상로233번길 15-3,http://place.map.kakao.com/993143590,kakao_local_search
+21335680,골목집포장마차,음식,FD6,898.5,128.9811958,35.1643886,부산 사상구 광장로37번길 34,http://place.map.kakao.com/21335680,kakao_local_search
+14654236,바다회,음식,FD6,899.8,128.9827153,35.16690235,부산 사상구 사상로250번길 6,http://place.map.kakao.com/14654236,kakao_local_search
+1295812782,스타벅스 부산사상광장로점,카페,CE7,900.4,128.9787952,35.16246059,부산 사상구 광장로 22,http://place.map.kakao.com/1295812782,kakao_local_search
+21366898,이브커피숍,카페,CE7,901,128.9827284,35.16689853,부산 사상구 사상로250번길 6,http://place.map.kakao.com/21366898,kakao_local_search
+515494825,대박,음식,FD6,901.4,128.9822249,35.17251388,부산 사상구 사상로309번길 22,http://place.map.kakao.com/515494825,kakao_local_search
+16581122,꾸꾸닭직불구이,음식,FD6,901.4,128.982332,35.17231477,부산 사상구 사상로309번길 17,http://place.map.kakao.com/16581122,kakao_local_search
+1409951944,꼬추닥 치킨,음식,FD6,901.6,128.982226,35.17251477,부산 사상구 사상로309번길 22,http://place.map.kakao.com/1409951944,kakao_local_search
+1762562321,부산에뜬고등어,음식,FD6,903.2,128.9783854,35.16221405,부산 사상구 광장로20번길 10,http://place.map.kakao.com/1762562321,kakao_local_search
+1113246743,스타벅스 삼락강변DT점 주차장,주차,PK6,904.7,128.9766311,35.17678318,부산 사상구 삼락동 399-1,http://place.map.kakao.com/1113246743,kakao_local_search
+10745137,일미식당,음식,FD6,905.4,128.9828988,35.16727333,부산 사상구 운산로 60-3,http://place.map.kakao.com/10745137,kakao_local_search
+1322065044,진칼국수,음식,FD6,907.2,128.9828613,35.16708289,부산 사상구 사상로250번길 7,http://place.map.kakao.com/1322065044,kakao_local_search
+12294888,GS25 사상낙동점,편의점,CS2,907.8,128.9808873,35.16392954,부산 사상구 사상로211번길 51,http://place.map.kakao.com/12294888,kakao_local_search
+159066687,임가네맛고을,음식,FD6,910.6,128.9829762,35.16734145,부산 사상구 운산로 62,http://place.map.kakao.com/159066687,kakao_local_search
+2114487862,스타벅스 삼락강변DT점,카페,CE7,910.9,128.9767436,35.17680837,부산 사상구 낙동대로 1306,http://place.map.kakao.com/2114487862,kakao_local_search
+15948576,싸이커피점,카페,CE7,912.2,128.982922,35.16709722,부산 사상구 사상로250번길 7,http://place.map.kakao.com/15948576,kakao_local_search
+329644214,홍미막창,음식,FD6,912.5,128.9830957,35.17054588,부산 사상구 사상로292번길 6,http://place.map.kakao.com/329644214,kakao_local_search
+2005478646,마블스퀘어 사상,음식,FD6,913,128.9831013,35.17054849,부산 사상구 사상로292번길 6,http://place.map.kakao.com/2005478646,kakao_local_search
+1030649363,최뼈다구 집밥정식,음식,FD6,914,128.9789039,35.1623732,부산 사상구 광장로 22,http://place.map.kakao.com/1030649363,kakao_local_search
+16759256,간빠이,음식,FD6,914.8,128.9824912,35.17231577,부산 사상구 사상로309번길 15,http://place.map.kakao.com/16759256,kakao_local_search
+26123930,엔젤김밥,음식,FD6,916,128.9827169,35.1664265,부산 사상구 사상로 240,http://place.map.kakao.com/26123930,kakao_local_search
+369463237,최뼈다구해장국 2호점,음식,FD6,916.8,128.9790111,35.16240299,부산 사상구 광장로 22,http://place.map.kakao.com/369463237,kakao_local_search
+1143385274,메가MGC커피 부산사상산업단지점,카페,CE7,917.5,128.9784494,35.16209495,부산 사상구 광장로20번길 14,http://place.map.kakao.com/1143385274,kakao_local_search
+891824410,빵정육,음식,FD6,918.7,128.9830014,35.16711394,부산 사상구 사상로250번길 11,http://place.map.kakao.com/891824410,kakao_local_search
+208298571,달인대보칼국수 사상점,음식,FD6,919.3,128.9830091,35.16711652,부산 사상구 사상로250번길 11,http://place.map.kakao.com/208298571,kakao_local_search
+1544653597,더커피,카페,CE7,919.3,128.9809181,35.16379747,부산 사상구 광장로37번길 19,http://place.map.kakao.com/1544653597,kakao_local_search
+1365192779,노가리사상,음식,FD6,919.5,128.9808484,35.16372832,부산 사상구 광장로37번길 17,http://place.map.kakao.com/1365192779,kakao_local_search
+9809947,산수화,음식,FD6,920.3,128.9825696,35.17229015,부산 사상구 사상로309번길 13,http://place.map.kakao.com/9809947,kakao_local_search
+590830361,빵집오빠 사상점,음식,FD6,921.1,128.9827599,35.16638614,부산 사상구 사상로 240,http://place.map.kakao.com/590830361,kakao_local_search
+2028898928,가야포차선지국밥 덕포점,음식,FD6,921.4,128.9810382,35.17440324,부산 사상구 삼덕로 39,http://place.map.kakao.com/2028898928,kakao_local_search
+1547260956,청솔로9 사상점,카페,CE7,922.1,128.9825372,35.16589595,부산 사상구 사상로 235,http://place.map.kakao.com/1547260956,kakao_local_search
+280739124,제일칼국수 사상점,음식,FD6,925.1,128.9786663,35.16212475,부산 사상구 광장로20번길 9,http://place.map.kakao.com/280739124,kakao_local_search
+1085541734,가로등민영주차장,주차,PK6,926.2,128.9833938,35.16921897,부산 사상구 덕포동 426-14,http://place.map.kakao.com/1085541734,kakao_local_search
+1942191337,오리명가 사상점,음식,FD6,927.7,128.980867,35.16363429,부산 사상구 광장로37번길 13,http://place.map.kakao.com/1942191337,kakao_local_search
+1870484238,텐퍼센트커피 사상공구상가점,카페,CE7,929.2,128.9786686,35.16208236,부산 사상구 광장로20번길 9,http://place.map.kakao.com/1870484238,kakao_local_search
+821522732,생활맥주 부산사상점,음식,FD6,929.4,128.9813962,35.16414381,부산 사상구 사상로223번길 23,http://place.map.kakao.com/821522732,kakao_local_search
+172809446,홍두께칼국수,음식,FD6,930.7,128.9826045,35.17246261,부산 사상구 사상로309번길 14,http://place.map.kakao.com/172809446,kakao_local_search
+8185095,남해바다수산,음식,FD6,930.9,128.9812075,35.17436893,부산 사상구 삼덕로 39,http://place.map.kakao.com/8185095,kakao_local_search
+26896385,CU 괘법광장2호점,편의점,CS2,931,128.9790862,35.16229001,부산 사상구 광장로 22,http://place.map.kakao.com/26896385,kakao_local_search
+2037767141,지리산황제암돼지,음식,FD6,931.2,128.9808209,35.16354493,부산 사상구 광장로37번길 13,http://place.map.kakao.com/2037767141,kakao_local_search
+1499279630,맘스터치 피자앤치킨 부산덕포역점,음식,FD6,931.6,128.9826291,35.17243697,부산 사상구 사상로309번길 14,http://place.map.kakao.com/1499279630,kakao_local_search
+1304500371,슈브제빵소,음식,FD6,933.2,128.9819452,35.16474312,부산 사상구 사상로223번길 23,http://place.map.kakao.com/1304500371,kakao_local_search
+21827874,삼락천로 공영주차장,주차,PK6,933.2,128.9803091,35.17520369,부산 사상구 덕포동 393-2,http://place.map.kakao.com/21827874,kakao_local_search
+1164370165,쌀통닭 사상스타힐스점,음식,FD6,934.8,128.9819603,35.16473476,부산 사상구 사상로223번길 23,http://place.map.kakao.com/1164370165,kakao_local_search
+1072959955,미분당 사상점,음식,FD6,934.8,128.981357,35.16402099,부산 사상구 사상로223번길 23,http://place.map.kakao.com/1072959955,kakao_local_search
+10639665,영남루,음식,FD6,936,128.9832469,35.16728295,부산 사상구 운산로 64,http://place.map.kakao.com/10639665,kakao_local_search
+840109379,안녕커피,카페,CE7,936.6,128.9834303,35.17017812,부산 사상구 사상로292번길 20,http://place.map.kakao.com/840109379,kakao_local_search
+10039570,파란풍차제과점,음식,FD6,937.8,128.9827886,35.17226855,부산 사상구 사상로309번길 7,http://place.map.kakao.com/10039570,kakao_local_search
+586778940,명륜진사갈비 부산사상점,음식,FD6,939.1,128.9826333,35.16569251,부산 사상구 사상로 233,http://place.map.kakao.com/586778940,kakao_local_search
+18154194,GS25 사상문화점,편의점,CS2,941.5,128.9786532,35.16194383,부산 사상구 광장로20번길 13,http://place.map.kakao.com/18154194,kakao_local_search
+1147463346,덕포오뎅,음식,FD6,941.6,128.9828147,35.17230687,부산 사상구 사상로309번길 7,http://place.map.kakao.com/1147463346,kakao_local_search
+2030858813,꿀꿀족발,음식,FD6,941.9,128.9835222,35.16836075,부산 사상구 강선로12번길 11,http://place.map.kakao.com/2030858813,kakao_local_search
+285883261,광장로상가 주차장,주차,PK6,941.9,128.9792848,35.16228587,부산 사상구 괘법동 565-19,http://place.map.kakao.com/285883261,kakao_local_search
+2050443811,샌드당,음식,FD6,942,128.9835233,35.16835983,부산 사상구 강선로12번길 11,http://place.map.kakao.com/2050443811,kakao_local_search
+1526621371,천씨씨커피 부산덕포점,카페,CE7,942,128.9814928,35.17423089,부산 사상구 삼덕로 45,http://place.map.kakao.com/1526621371,kakao_local_search
+16981158,합천돼지국밥,음식,FD6,942.4,128.9828497,35.17225313,부산 사상구 사상로309번길 7,http://place.map.kakao.com/16981158,kakao_local_search
+16031222,싱싱회센타,음식,FD6,942.5,128.982745,35.17246391,부산 사상구 사상로309번길 10,http://place.map.kakao.com/16031222,kakao_local_search
+1619876801,GS25 사상덕포점,편의점,CS2,942.6,128.9835687,35.16887096,부산 사상구 강선로12번길 1,http://place.map.kakao.com/1619876801,kakao_local_search
+1898149305,CU 덕포그랜드점,편의점,CS2,943.8,128.9835329,35.17001964,부산 사상구 사상로292번길 22,http://place.map.kakao.com/1898149305,kakao_local_search
+1611825711,일등감자탕아구찜전문점,음식,FD6,946.6,128.982897,35.17225866,부산 사상구 사상로309번길 7,http://place.map.kakao.com/1611825711,kakao_local_search
+2084083592,쉐프윤찹쌀꽈배기 부산사상점,음식,FD6,947.4,128.983331,35.16713017,부산 사상구 사상로250번길 17,http://place.map.kakao.com/2084083592,kakao_local_search
+1213935863,차차커피코 부산덕포역점,카페,CE7,948.7,128.9833008,35.17130852,부산 사상구 사상로 300,http://place.map.kakao.com/1213935863,kakao_local_search
+2019779165,텐퍼센트커피 덕포역점,카페,CE7,951.2,128.9833007,35.17139413,부산 사상구 사상로 300,http://place.map.kakao.com/2019779165,kakao_local_search
+16350266,소래식당,음식,FD6,954.6,128.981647,35.17425179,부산 사상구 삼덕로 45,http://place.map.kakao.com/16350266,kakao_local_search
+974664355,커피볶는시골커피 사상산업단지점,카페,CE7,955.6,128.9785751,35.16175676,부산 사상구 광장로20번길 23,http://place.map.kakao.com/974664355,kakao_local_search
+626863922,Alo Quan,음식,FD6,956,128.9829221,35.17243308,부산 사상구 사상로309번길 8,http://place.map.kakao.com/626863922,kakao_local_search
+543130793,민식당,음식,FD6,956.4,128.9786704,35.16179575,부산 사상구 광장로20번길 23,http://place.map.kakao.com/543130793,kakao_local_search
+1470197683,둥지커피,음식,FD6,956.5,128.9829475,35.17239481,부산 사상구 사상로309번길 8,http://place.map.kakao.com/1470197683,kakao_local_search
+2039095272,재원메디컬센터 주차장,주차,PK6,958.4,128.9830042,35.165964,부산 사상구 사상로 236,http://place.map.kakao.com/2039095272,kakao_local_search
+9603663,호포장어마을,음식,FD6,961,128.9795602,35.16223901,부산 사상구 광장로 28,http://place.map.kakao.com/9603663,kakao_local_search
+1469114976,복이김밥,음식,FD6,963.2,128.981724,35.16399426,부산 사상구 사상로223번길 23,http://place.map.kakao.com/1469114976,kakao_local_search
+552161613,라면친구들,음식,FD6,964.1,128.9837034,35.1679126,부산 사상구 강선로12번길 25,http://place.map.kakao.com/552161613,kakao_local_search
+343235383,통영바다장어숯불구이,음식,FD6,965.6,128.9836984,35.16779643,부산 사상구 강선로12번길 27,http://place.map.kakao.com/343235383,kakao_local_search
+1279016626,우아우아,음식,FD6,965.6,128.9819093,35.16416696,부산 사상구 사상로223번길 23,http://place.map.kakao.com/1279016626,kakao_local_search
+297676897,은하수회관,음식,FD6,965.8,128.9819148,35.16417047,부산 사상구 사상로223번길 23,http://place.map.kakao.com/297676897,kakao_local_search
+27504850,중국손만두,음식,FD6,968.2,128.983573,35.16715144,부산 사상구 운산로 68,http://place.map.kakao.com/27504850,kakao_local_search
+24927500,봉구스밥버거 덕포사상고점,음식,FD6,970.4,128.9838719,35.1687939,부산 사상구 강선로 16,http://place.map.kakao.com/24927500,kakao_local_search
+623716265,도즈,음식,FD6,970.4,128.9818284,35.16400156,부산 사상구 사상로223번길 23,http://place.map.kakao.com/623716265,kakao_local_search
+1410254415,김종구식맛치킨 전기바베큐옛날통닭,음식,FD6,971.1,128.9824654,35.16479138,부산 사상구 사상로223번길 23,http://place.map.kakao.com/1410254415,kakao_local_search
+1638685262,일구주차장,주차,PK6,971.2,128.9835354,35.16691595,부산 사상구 사상로250번길 22,http://place.map.kakao.com/1638685262,kakao_local_search
+1661412059,모리커피 부산사상센트럴스타힐스점,카페,CE7,971.3,128.9824506,35.16476639,부산 사상구 사상로223번길 23,http://place.map.kakao.com/1661412059,kakao_local_search
+1463750966,샤샤,음식,FD6,971.4,128.9831752,35.16600085,부산 사상구 사상로238번길 8,http://place.map.kakao.com/1463750966,kakao_local_search
+1350635441,이가네짬뽕,음식,FD6,972.2,128.9809857,35.16314661,부산 사상구 사상로 201,http://place.map.kakao.com/1350635441,kakao_local_search
+1427093439,원산면옥,음식,FD6,972.2,128.9809857,35.16314661,부산 사상구 사상로 201,http://place.map.kakao.com/1427093439,kakao_local_search
+549180843,더카페 애플아울렛점,카페,CE7,972.2,128.9809857,35.16314661,부산 사상구 사상로 201,http://place.map.kakao.com/549180843,kakao_local_search
+1599337679,온리더치,카페,CE7,973.8,128.9832861,35.16618287,부산 사상구 사상로238번길 7,http://place.map.kakao.com/1599337679,kakao_local_search
+895178488,슬로우드립 사상,카페,CE7,973.9,128.9832883,35.16618464,부산 사상구 사상로238번길 7,http://place.map.kakao.com/895178488,kakao_local_search
+1657546775,텐퍼센트커피 사상서희스타힐스점,카페,CE7,973.9,128.9818587,35.16398124,부산 사상구 사상로223번길 23,http://place.map.kakao.com/1657546775,kakao_local_search
+509868703,베트남대박,음식,FD6,974.2,128.9831592,35.17239044,부산 사상구 사상로 309,http://place.map.kakao.com/509868703,kakao_local_search
+107211616,GS25 사상스타힐스점,편의점,CS2,974.9,128.9824864,35.16475228,부산 사상구 사상로223번길 23,http://place.map.kakao.com/107211616,kakao_local_search
+1404432500,튀김참잘하는집,음식,FD6,975.3,128.9836279,35.16706403,부산 사상구 운산로 68,http://place.map.kakao.com/1404432500,kakao_local_search
+16238696,고추장숯불통,음식,FD6,977.7,128.983564,35.16678031,부산 사상구 광장로81번길 99,http://place.map.kakao.com/16238696,kakao_local_search
+1033071481,GS25 사상중흥센트럴점,편의점,CS2,979.5,128.9834362,35.17191009,부산 사상구 사상로 300,http://place.map.kakao.com/1033071481,kakao_local_search
+575569161,동백꽃초밥,음식,FD6,979.6,128.9831459,35.16574359,부산 사상구 사상로 232,http://place.map.kakao.com/575569161,kakao_local_search
+728606331,꼬들대패 사상점,음식,FD6,979.6,128.9831459,35.16574359,부산 사상구 사상로 232,http://place.map.kakao.com/728606331,kakao_local_search
+2030366288,컴포즈커피 덕포점,카페,CE7,979.9,128.9832387,35.17236571,부산 사상구 사상로 309,http://place.map.kakao.com/2030366288,kakao_local_search
+1971559111,람스스토어 사상중흥점,음식,FD6,981.3,128.9834581,35.17190793,부산 사상구 사상로 300,http://place.map.kakao.com/1971559111,kakao_local_search
+2100172690,원더풀꽈배기,음식,FD6,981.6,128.9834479,35.17194144,부산 사상구 사상로 300,http://place.map.kakao.com/2100172690,kakao_local_search
+534301112,현진식당,음식,FD6,984.3,128.9835702,35.16658465,부산 사상구 광장로81번길 95,http://place.map.kakao.com/534301112,kakao_local_search
+1817292273,CU 사상중흥센터점,편의점,CS2,984.3,128.9834714,35.17195907,부산 사상구 사상로 300,http://place.map.kakao.com/1817292273,kakao_local_search
+11396704,장수촌 사상점,음식,FD6,984.8,128.9798521,35.16215133,부산 사상구 광장로 30,http://place.map.kakao.com/11396704,kakao_local_search
+1322584246,합천일류돼지국밥 주차장,주차,PK6,986.8,128.9800578,35.16226242,부산 사상구 광장로 34,http://place.map.kakao.com/1322584246,kakao_local_search
+499095014,안식처,음식,FD6,987.3,128.9833629,35.16600138,부산 사상구 사상로238번길 10,http://place.map.kakao.com/499095014,kakao_local_search
+1390203319,원조팔도포차,음식,FD6,987.3,128.9833629,35.16600138,부산 사상구 사상로238번길 10,http://place.map.kakao.com/1390203319,kakao_local_search
+1376535149,와라야키 탄요,음식,FD6,987.4,128.9834406,35.16617313,부산 사상구 사상로238번길 11,http://place.map.kakao.com/1376535149,kakao_local_search
+10928210,합천일류돼지국밥 사상점,음식,FD6,988.1,128.9800798,35.16226206,부산 사상구 광장로 34,http://place.map.kakao.com/10928210,kakao_local_search
+784111506,허츠,음식,FD6,989.9,128.9826467,35.16470911,부산 사상구 사상로223번길 23,http://place.map.kakao.com/784111506,kakao_local_search
+849245481,거상수육돼지국밥 덕포직영점,음식,FD6,990.2,128.9820082,35.17439007,부산 사상구 삼덕로 47,http://place.map.kakao.com/849245481,kakao_local_search
+630257040,카페051 사상중흥S클래스점,카페,CE7,990.3,128.9835136,35.17202597,부산 사상구 사상로 300,http://place.map.kakao.com/630257040,kakao_local_search
+1389598627,사상주차장,주차,PK6,990.6,128.9829141,35.16509944,부산 사상구 괘법동 525-8,http://place.map.kakao.com/1389598627,kakao_local_search
+23120813,한우스지집,음식,FD6,991.2,128.983474,35.16614735,부산 사상구 사상로238번길 11,http://place.map.kakao.com/23120813,kakao_local_search
+1506454535,카페올리브,카페,CE7,991.3,128.9838174,35.16709337,부산 사상구 사상로250번길 25,http://place.map.kakao.com/1506454535,kakao_local_search
+21316370,미소가머무는곳,음식,FD6,991.9,128.9838552,35.1672045,부산 사상구 운산로 70,http://place.map.kakao.com/21316370,kakao_local_search
+891438253,선호,음식,FD6,992.5,128.9835873,35.16638341,부산 사상구 광장로81번길 91,http://place.map.kakao.com/891438253,kakao_local_search
+1349590959,사상고기,음식,FD6,993.4,128.9835912,35.16636712,부산 사상구 광장로81번길 91,http://place.map.kakao.com/1349590959,kakao_local_search
+251832867,호담정,음식,FD6,993.7,128.9831987,35.16552284,부산 사상구 사상로 230,http://place.map.kakao.com/251832867,kakao_local_search
+20707493,오리궁디,음식,FD6,994.8,128.9835808,35.1662997,부산 사상구 광장로81번길 89,http://place.map.kakao.com/20707493,kakao_local_search
+1592717610,이모네대패삼겹살,음식,FD6,995.9,128.9837489,35.16671419,부산 사상구 광장로81번길 100,http://place.map.kakao.com/1592717610,kakao_local_search
+777727737,양지닭한마리,음식,FD6,998.3,128.9837905,35.16675227,부산 사상구 광장로81번길 100,http://place.map.kakao.com/777727737,kakao_local_search
+1365806466,오빠가찜해줄께 사상점,음식,FD6,999.1,128.9835766,35.16617181,부산 사상구 사상로238번길 13,http://place.map.kakao.com/1365806466,kakao_local_search
+1152759790,육믈리에,음식,FD6,999.4,128.9828471,35.16482748,부산 사상구 사상로223번길 23,http://place.map.kakao.com/1152759790,kakao_local_search
+530855260,카페인중독 부산사상점,카페,CE7,999.7,128.9830363,35.16511547,부산 사상구 사상로 225,http://place.map.kakao.com/530855260,kakao_local_search

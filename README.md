@@ -18,7 +18,7 @@
   → Python 또는 FastAPI /predict로 사용
 ```
 
-> 이 모델은 실제 관람객 수를 직접 예측하지 않습니다. 출력은 여러 이동량을 결합해 만든 프로젝트 내부 기준의 **상대 혼잡 지수**입니다. 산출 방식과 데이터 한계는 모델 가이드를 먼저 확인하세요.
+> 이 모델은 실제 관람객 수를 직접 예측하지 않습니다. 출력은 여러 이동량을 결합해 만든 프로젝트 내부 기준의 **예상 상대 혼잡지수**입니다. 산출 방식과 데이터 한계는 모델 가이드를 먼저 확인하세요.
 
 ## 목표 기능
 
@@ -41,7 +41,8 @@
 - 카카오 REST API 키가 있으면 음식점·카페·편의점·주차장을 페이지·분할 검색하고, 장소 ID 중복 제거와 거리 재계산 후 좌표상 1km 이내 장소만 예측 입력에 추가합니다.
 - 부산시설공단 공영주차장 실시간 API를 우선 사용하고, 이용할 수 없으면 통합주차포털 공개 조회를 best-effort fallback으로 사용합니다.
 - 신선한 주차 점유율은 같은 날짜·시간대의 기존 모델 점수보다 우선하며, 응답에 실측/예측 구분·출처·갱신시각·잔여면을 함께 표시합니다.
-- 주변 종합값은 장소 수 단순 평균이 아니라 음식·카페 상권 활동, 교통 접근, 실제 주차 점유를 독립 신호로 묶어 같은 비중으로 계산합니다.
+- 주변 값의 정식 명칭은 `예상 상대 혼잡지수`입니다. `expected_relative_congestion_index`는 신뢰도 `low` 이상인 독립 신호가 최소 2개일 때만 공개하고, 부족하면 `null`과 사유 `status`를 반환합니다.
+- 주차 실측 점유율과 교통 기반 접근 혼잡 대체값은 별도로 집계하며 서로 평균하지 않습니다. `score_breakdown.observed_occupancy`와 `score_breakdown.access_congestion_proxy`에서 각각 확인할 수 있습니다.
 - 학습 근거가 없는 편의점·관광 장소는 목록에는 남기되 점수를 `null`로 반환하고 종합 계산에서 제외합니다.
 - 외부 API 실패 시 캐시와 기본값으로 대체하고 결과에 데이터 출처 및 추정 여부를 표시합니다.
 - 예측 결과는 일차별 추천 도착 시간, 축제장 혼잡도, 주변 장소별 혼잡도와 음식점·카페·주차장 집계를 함께 포함하는 JSON 구조로 반환됩니다.
@@ -197,6 +198,34 @@ PARKING_PORTAL_FALLBACK_ENABLED=true
 응답에는 해당 날짜의 `recommended_arrival`과 운영 시간 전체의
 `hourly_congestion`이 포함됩니다. 이 API의 시간대별 응답에는 축제장
 혼잡도만 포함되고 주변 1km 혼잡도는 포함되지 않습니다.
+
+`/predict/time` 또는 `/predict/date` 요청에 `visit_plan`을 넣으면 선택된
+장소부터 축제장까지 실제 장소 좌표로 계산한 구간별 `from`, `to`,
+`distance_m`, `duration_seconds`, `duration_minutes`, `travel_mode`를
+`recommended_route`로 반환합니다. 혼잡 점수가 낮은 장소를 먼저 고르고,
+점수가 같을 때만 직전 선택 장소와의 좌표 기반 구간거리를 사용합니다.
+
+```json
+{
+  "festival_id": "busan_sea_festival",
+  "date": "2026-08-07",
+  "time": "19:00",
+  "visit_plan": {
+    "arrival_mode": "parking",
+    "stops": ["restaurant", "cafe"],
+    "travel_mode": "walking"
+  }
+}
+```
+
+기본 `ROUTING_PROVIDER=coordinate`는 외부 지도 API 없이 WGS84 대권거리와
+도보·자전거·대중교통·자동차별 평균 속도로 이동시간을 계산하므로 응답의
+`estimated`가 `true`입니다. `ROUTING_PROVIDER=kakao`와
+`KAKAO_MOBILITY_REST_API_KEY`를 설정하고 `travel_mode=driving`을 요청하면
+카카오모빌리티 자동차 길찾기 거리·시간을 사용합니다. 카카오 API 실패,
+키 누락, 또는 자동차 이외 이동수단은 좌표 계산으로 자동 대체되며
+`route_source=coordinate_haversine_fallback`, `fallback_used=true`로
+구분됩니다.
 
 ## 주의
 

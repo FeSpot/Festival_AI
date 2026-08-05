@@ -18,8 +18,11 @@ from src.predict import predict_dataframe
 from src.train_model import (
     CATEGORICAL_FEATURES,
     NUMERIC_FEATURES,
+    apply_festival_recent_hour_profiles,
     balanced_category_weights,
+    build_festival_recent_hour_profiles,
     evaluate_by_place_category,
+    evaluate_by_festival,
     validate_training_data,
 )
 
@@ -147,6 +150,7 @@ def test_area_proxy_rows_are_not_duplicated_per_event_day_or_place():
     assert set(rows["place_category"]) == {FOOD_CAFE_MODEL_CATEGORY}
     assert rows["date"].nunique() == 1
     assert rows["date"].iloc[0] == "2024-07-26"
+    assert rows["source_venue"].eq("다대포해수욕장").all()
     assert rows["label_type"].eq("area_activity_proxy").all()
     assert rows["distance_m"].isna().all()
     assert rows["congestion_score"].between(0, 100).all()
@@ -281,6 +285,101 @@ def test_category_evaluation_reports_missing_parking_labels():
     assert result["주차"]["status"] == "no_historical_labels"
 
 
+def test_festival_evaluation_reports_each_supported_festival():
+    df = pd.DataFrame(
+        {
+            "festival_id": [
+                "busan_sea_festival",
+                "busan_rock_festival",
+                "busan_sea_festival",
+                "busan_rock_festival",
+            ],
+            "festival_name": [
+                "부산바다축제",
+                "부산국제록페스티벌",
+                "부산바다축제",
+                "부산국제록페스티벌",
+            ],
+            "label_type": ["mobility_proxy"] * 4,
+        }
+    )
+    train_mask = pd.Series([True, True, False, False])
+    evaluation_mask = ~train_mask
+
+    result = evaluate_by_festival(
+        df,
+        train_mask=train_mask,
+        evaluation_mask=evaluation_mask,
+        y_test=pd.Series([40.0, 70.0], index=[2, 3]),
+        predictions=[42.0, 65.0],
+    )
+
+    assert result["busan_sea_festival"]["status"] == "evaluated"
+    assert result["busan_sea_festival"]["mae"] == 2.0
+    assert result["busan_rock_festival"]["mae"] == 5.0
+    assert result["busan_film_festival"]["status"] == "no_historical_labels"
+
+
+def test_sea_profile_uses_latest_same_venue_year_and_blends_predictions():
+    rows = []
+    for target_type in ("festival", "nearby"):
+        for hour in range(8, 24):
+            rows.append(
+                {
+                    "festival_id": "busan_sea_festival",
+                    "date": "2024-07-26",
+                    "source_venue": "다대포해수욕장",
+                    "label_type": "mobility_proxy",
+                    "target_type": target_type,
+                    "hour": hour,
+                    "congestion_score": float(hour + 20),
+                }
+            )
+    # An older multi-beach row must not contaminate the current venue profile.
+    rows.append(
+        {
+            "festival_id": "busan_sea_festival",
+            "date": "2023-08-01",
+            "source_venue": "해운대해수욕장|다대포해수욕장",
+            "label_type": "mobility_proxy",
+            "target_type": "festival",
+            "hour": 8,
+            "congestion_score": 100.0,
+        }
+    )
+    profiles = build_festival_recent_hour_profiles(pd.DataFrame(rows))
+
+    profile = profiles["busan_sea_festival"]
+    assert profile["source_year"] == 2024
+    assert profile["source_venue"] == "다대포해수욕장"
+    assert profile["training_rows"] == 32
+    assert profile["hourly_scores"]["festival"][8] == 28.0
+
+    evaluation_rows = pd.DataFrame(
+        [
+            {
+                "festival_id": "busan_sea_festival",
+                "target_type": "festival",
+                "hour": 8,
+            },
+            {
+                "festival_id": "busan_rock_festival",
+                "target_type": "festival",
+                "hour": 8,
+            },
+        ],
+        index=[10, 11],
+    )
+    blended = apply_festival_recent_hour_profiles(
+        evaluation_rows,
+        [10.0, 20.0],
+        profiles,
+    )
+
+    assert blended.loc[10] == 19.0
+    assert blended.loc[11] == 20.0
+
+
 class _RecordingPipeline:
     def __init__(self):
         self.last_input = None
@@ -288,6 +387,54 @@ class _RecordingPipeline:
     def predict(self, frame):
         self.last_input = frame.copy()
         return [10.0] * len(frame)
+
+
+def test_recent_profile_bundle_blends_and_malformed_profile_falls_back():
+    row = pd.DataFrame(
+        [
+            {
+                "festival_id": "busan_sea_festival",
+                "festival_name": "부산바다축제",
+                "target_type": "festival",
+                "place_category": "festival_site",
+                "hour": 19,
+                "distance_m": 0,
+            }
+        ]
+    )
+    base_bundle = {
+        "pipeline": _RecordingPipeline(),
+        "numeric_features": NUMERIC_FEATURES,
+        "categorical_features": CATEGORICAL_FEATURES,
+    }
+    valid_bundle = {
+        **base_bundle,
+        "festival_recent_hour_profiles": {
+            "busan_sea_festival": {
+                "blend_weight": 0.5,
+                "hourly_scores": {"festival": {19: 90.0}},
+            }
+        },
+    }
+
+    blended = predict_dataframe(row, valid_bundle).iloc[0]
+    assert blended["congestion_score"] == 50.0
+    assert blended["congestion_source"] == (
+        "festival_congestion_model_recent_same_venue_profile"
+    )
+
+    malformed_bundle = {
+        **base_bundle,
+        "festival_recent_hour_profiles": {
+            "busan_sea_festival": {
+                "blend_weight": "invalid",
+                "hourly_scores": {"festival": {19: 90.0}},
+            }
+        },
+    }
+    fallback = predict_dataframe(row, malformed_bundle).iloc[0]
+    assert fallback["congestion_score"] == 10.0
+    assert fallback["congestion_source"] == "festival_congestion_model"
 
 
 def test_food_cafe_prediction_uses_shared_area_profile_and_ignores_distance():

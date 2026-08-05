@@ -2,7 +2,14 @@ FROM python:3.12-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    TZ=Asia/Seoul
+
+ARG DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tzdata \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
@@ -23,6 +30,7 @@ FROM base AS runtime
 COPY src ./src
 COPY data/raw/festival_master.csv ./data/raw/festival_master.csv
 COPY data/raw/nearby_places ./data/raw/nearby_places
+COPY data/raw/transit ./data/raw/transit
 COPY --from=model-builder /app/models/congestion_model.joblib ./models/congestion_model.joblib
 
 RUN mkdir -p /app/data/cache \

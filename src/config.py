@@ -11,7 +11,7 @@ PROCESSED_DIR = DATA_DIR / "processed"
 CACHE_DIR = DATA_DIR / "cache"
 MODEL_DIR = BASE_DIR / "models"
 MODEL_PATH = MODEL_DIR / "congestion_model.joblib"
-MODEL_SCHEMA_VERSION = 2
+MODEL_SCHEMA_VERSION = 3
 
 SUPPORTED_FESTIVALS = {
     "busan_sea_festival": "부산바다축제",

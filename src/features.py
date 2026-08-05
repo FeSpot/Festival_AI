@@ -375,48 +375,103 @@ def build_nearby_place_prediction_rows(
         target_hour=target_hour,
     )
 
-    rows = []
-    for _, place in nearby_places.iterrows():
-        temp = slots.copy()
-        temp["festival_id"] = festival["festival_id"]
-        temp["festival_name"] = festival["festival_name"]
-        temp["place_name"] = place.get("place_name", "주변 장소")
-        temp["place_category"] = str(place.get("category", "unknown"))
-        distance = place.get("distance_m", 500)
-        temp["distance_m"] = float(distance) if _has_value(distance) else 500.0
-        temp["map_x"] = place.get("map_x")
-        temp["map_y"] = place.get("map_y")
-        place_url = place.get("place_url")
-        temp["place_url"] = str(place_url).strip() if _has_value(place_url) else ""
-        for field in (
-            "parking_id",
-            "live_congestion_score",
-            "live_congestion_level",
-            "live_congestion_source",
-            "live_observed_at",
-            "live_is_fresh",
-            "live_age_seconds",
-            "live_confidence",
-            "parking_occupied",
-            "parking_available",
-            "parking_capacity",
-            "recommendation_eligible",
-            "recommendation_eligibility_source",
-            "recommendation_eligibility_basis",
-        ):
-            value = place.get(field)
-            temp[field] = value if _has_value(value) else None
-        temp["expected_total_visitors"] = int(festival.get("expected_total_visitors", 50000))
-        temp["main_event_hour"] = int(festival.get("main_event_hour", 19))
-        temp["is_main_event_time"] = (temp["hour"] == temp["main_event_hour"]).astype(int)
-        temp = apply_weather_by_hour(temp, festival)
-        temp["nearby_place_count"] = len(nearby_places)
-        temp["nearby_avg_distance_m"] = pd.to_numeric(
-            nearby_places.get("distance_m", pd.Series([500])), errors="coerce"
-        ).mean()
-        rows.append(temp)
+    if nearby_places.empty:
+        return pd.DataFrame()
 
-    return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame()
+    # Keep the historical place-major ordering (all slots for place 1, then
+    # all slots for place 2) while constructing the Cartesian product once.
+    # This ordering is also the contract used by
+    # ``_attach_nearby_passthrough_fields`` in ``predict.py``.
+    places = nearby_places.reset_index(drop=True)
+    place_rows = pd.DataFrame(index=places.index)
+    place_rows["place_name"] = (
+        places["place_name"]
+        if "place_name" in places
+        else "주변 장소"
+    )
+    place_rows["place_category"] = (
+        places["category"].map(str)
+        if "category" in places
+        else "unknown"
+    )
+    distance_values = (
+        places["distance_m"]
+        if "distance_m" in places
+        else pd.Series(500, index=places.index)
+    )
+    place_rows["distance_m"] = distance_values.map(
+        lambda value: float(value) if _has_value(value) else 500.0
+    )
+    place_rows["map_x"] = (
+        places["map_x"] if "map_x" in places else None
+    )
+    place_rows["map_y"] = (
+        places["map_y"] if "map_y" in places else None
+    )
+    place_url_values = (
+        places["place_url"]
+        if "place_url" in places
+        else pd.Series(None, index=places.index)
+    )
+    place_rows["place_url"] = place_url_values.map(
+        lambda value: str(value).strip() if _has_value(value) else ""
+    )
+    for field in (
+        "parking_id",
+        "live_congestion_score",
+        "live_congestion_level",
+        "live_congestion_source",
+        "live_observed_at",
+        "live_is_fresh",
+        "live_age_seconds",
+        "live_confidence",
+        "parking_occupied",
+        "parking_available",
+        "parking_capacity",
+        "recommendation_eligible",
+        "recommendation_eligibility_source",
+        "recommendation_eligibility_basis",
+    ):
+        values = (
+            places[field]
+            if field in places
+            else pd.Series(None, index=places.index)
+        )
+        place_rows[field] = values.map(
+            lambda value: value if _has_value(value) else None
+        )
+
+    slot_columns = list(slots.columns)
+    place_columns = list(place_rows.columns)
+    rows = place_rows.merge(slots, how="cross", sort=False)
+    rows = rows[slot_columns + place_columns]
+    rows["festival_id"] = festival["festival_id"]
+    rows["festival_name"] = festival["festival_name"]
+
+    # Match the pre-vectorization column layout so downstream callers that
+    # inspect DataFrame columns continue to see the same stable order.
+    rows = rows[
+        slot_columns
+        + ["festival_id", "festival_name"]
+        + place_columns
+    ]
+    rows["expected_total_visitors"] = int(
+        festival.get("expected_total_visitors", 50000)
+    )
+    rows["main_event_hour"] = int(festival.get("main_event_hour", 19))
+    rows["is_main_event_time"] = (
+        rows["hour"] == rows["main_event_hour"]
+    ).astype(int)
+
+    # Weather normalization and merging used to run once per place. Applying
+    # it to the complete batch is equivalent and avoids repeated parsing and
+    # many-to-one merges for large offline place sets.
+    rows = apply_weather_by_hour(rows, festival)
+    rows["nearby_place_count"] = len(nearby_places)
+    rows["nearby_avg_distance_m"] = pd.to_numeric(
+        nearby_places.get("distance_m", pd.Series([500])), errors="coerce"
+    ).mean()
+    return rows.reset_index(drop=True)
 
 
 def congestion_level(score: float) -> str:

@@ -151,6 +151,7 @@ TRAINING_COLUMNS = [
     "label_type",
     "label_scope",
     "source_observation_period",
+    "source_venue",
     "source_area_name",
     "source_area_card_count",
     "source_area_visit_population",
@@ -963,6 +964,7 @@ def build_area_proxy_training_rows(
                     "source_observation_period": str(
                         payload["observation_period"]
                     ),
+                    "source_venue": payload["period"].venue,
                     "source_area_name": source_area_name,
                     "source_area_card_count": area_row[
                         "source_area_card_count"
@@ -1669,6 +1671,7 @@ def build_training_rows(ridership_by_year: dict[int, pd.DataFrame]) -> tuple[pd.
                             "place_name": "",
                             "source_ridership_count": sum(station_counts.values()),
                             "source_year": year,
+                            "source_venue": period.venue,
                             "source_stations": "|".join(
                                 station.station_name for station in stations
                             ),
@@ -1695,6 +1698,7 @@ def build_training_rows(ridership_by_year: dict[int, pd.DataFrame]) -> tuple[pd.
                                     station.station_name
                                 ],
                                 "source_year": year,
+                                "source_venue": period.venue,
                                 "source_stations": station.station_name,
                             }
                         )

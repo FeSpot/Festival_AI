@@ -81,8 +81,13 @@ def test_nearby_summary_balances_independent_category_signals():
     assert result["place_count"] == 4
     assert result["scored_place_count"] == 3
     assert result["unscored_place_count"] == 1
+    assert result["metric_name"] == "예상 상대 혼잡지수"
+    assert result["expected_relative_congestion_index"] == 45.0
     assert result["average_score"] == 45.0
     assert result["level"] == "보통"
+    assert result["status"] == "available"
+    assert result["confidence"] == "low"
+    assert result["meets_minimum_signal_requirement"] is True
     assert result["aggregation_method"] == (
         "equal_weighted_independent_signals"
     )
@@ -180,11 +185,64 @@ def test_parking_occupancy_uses_total_occupied_over_total_capacity():
 
     result = build_nearby_congestion_summary([small_busy, large_empty])
 
-    assert result["average_score"] == 10.0
+    assert result["metric_name"] == "예상 상대 혼잡지수"
+    assert result["expected_relative_congestion_index"] is None
+    assert result["average_score"] is None
+    assert result["status"] == "insufficient_signals"
+    assert result["meets_minimum_signal_requirement"] is False
     occupancy = result["signals"][0]
     assert occupancy["average_score"] == 10.0
     assert occupancy["occupied_spaces"] == 100
     assert occupancy["capacity"] == 1000
+
+
+def test_nearby_relative_index_requires_two_confident_signals():
+    food = _place("식당", "음식", 40)
+    food["confidence"] = "none"
+    transport = _place("역", "교통", 60)
+    transport["confidence"] = "none"
+
+    result = build_nearby_congestion_summary([food, transport])
+
+    assert result["expected_relative_congestion_index"] is None
+    assert result["status"] == "insufficient_confidence"
+    assert result["minimum_required_signal_count"] == 2
+    assert result["minimum_required_signal_confidence"] == "low"
+    assert result["meets_minimum_confidence_requirement"] is False
+
+
+def test_parking_category_never_averages_observation_with_access_proxy():
+    observed = _place("실측 주차장", "주차", 80)
+    observed.update(
+        {
+            "measurement_type": "observed",
+            "occupied_spaces": 80,
+            "capacity": 100,
+            "source": "parking_openapi",
+            "confidence": "high",
+        }
+    )
+    proxy = _place("추정 주차장", "주차", 20)
+    proxy.update(
+        {
+            "measurement_type": "proxy",
+            "source": "transport_access_proxy",
+            "confidence": "low",
+        }
+    )
+
+    parking = build_nearby_category_congestion(
+        [observed, proxy],
+        place_limit=None,
+    )["parking_lots"]
+
+    assert parking["average_score"] == 80.0
+    assert parking["score_semantics"] == "observed_parking_occupancy"
+    breakdown = parking["score_breakdown"]
+    assert breakdown["observed_occupancy"]["average_score"] == 80.0
+    assert breakdown["observed_occupancy"]["place_count"] == 1
+    assert breakdown["access_congestion_proxy"]["average_score"] == 20.0
+    assert breakdown["access_congestion_proxy"]["place_count"] == 1
 
 
 def test_category_response_returns_all_matching_places():

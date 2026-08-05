@@ -123,6 +123,12 @@ def test_live_builder_uses_local_fallback_and_marks_estimates(
         metadata["nearby_places"]["sources"]["kakao"]["source"]
         == "kakao_not_configured"
     )
+    offline_snapshot = metadata["nearby_places"]["sources"]["kakao"][
+        "offline_snapshot"
+    ]
+    assert offline_snapshot["source"] == "kakao_local_search"
+    assert offline_snapshot["complete"] is True
+    assert offline_snapshot["csv_row_count"] >= 200
     assert metadata["weather"]["source"] == "festival_default"
     assert metadata["weather"]["is_estimated"] is True
     assert metadata["expected_total_visitors"]["is_estimated"] is True
@@ -176,7 +182,7 @@ def test_kakao_nearby_uses_fresh_cache(monkeypatch, tmp_path):
     def fake_search(_festival):
         nonlocal calls
         calls += 1
-        return pd.DataFrame(
+        frame = pd.DataFrame(
             [
                 {
                     "place_name": "캐시 카페",
@@ -188,6 +194,19 @@ def test_kakao_nearby_uses_fresh_cache(monkeypatch, tmp_path):
                 }
             ]
         )
+        frame.attrs["collection_metadata"] = {
+            "complete": True,
+            "radius_m": 1000,
+            "category_group_count": 5,
+            "category_groups": {
+                "CE7": {"complete": True, "request_count": 2}
+            },
+            "request_count": 2,
+            "within_radius_place_count": 1,
+            "outside_radius_document_count": 0,
+            "cross_category_duplicate_count": 0,
+        }
+        return frame
 
     monkeypatch.setattr(live_data, "CACHE_DIR", tmp_path)
     monkeypatch.setattr(live_data, "KAKAO_REST_API_KEY", "test-key")
@@ -208,8 +227,169 @@ def test_kakao_nearby_uses_fresh_cache(monkeypatch, tmp_path):
     assert first.iloc[0]["place_name"] == "캐시 카페"
     assert second.iloc[0]["place_name"] == "캐시 카페"
     assert first_meta["source"] == "kakao_local_search"
+    assert first_meta["complete"] is True
+    assert first_meta["request_count"] == 2
+    assert first_meta["within_radius_place_count"] == 1
+    assert first_meta["category_groups"]["CE7"]["complete"] is True
     assert second_meta["source"] == "kakao_local_search_cache"
     assert second_meta["is_cached"] is True
+    assert second_meta["complete"] is True
+    cached_payload = live_data._read_cache(
+        "busan_sea_festival",
+        "kakao_nearby",
+    )
+    assert cached_payload["schema_version"] == 2
+    assert cached_payload["collection_metadata"]["complete"] is True
+
+
+def test_kakao_nearby_rejects_legacy_metadata_less_cache(
+    monkeypatch,
+    tmp_path,
+):
+    monkeypatch.setattr(live_data, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(live_data, "KAKAO_REST_API_KEY", "test-key")
+    live_data._write_cache(
+        "busan_sea_festival",
+        "kakao_nearby",
+        [
+            {
+                "place_name": "부분 수집 캐시",
+                "category": "카페",
+                "distance_m": 10,
+                "map_x": 128.968,
+                "map_y": 35.0464,
+                "place_url": "",
+            }
+        ],
+        datetime(2026, 7, 23, 12),
+    )
+    monkeypatch.setattr(
+        live_data,
+        "search_kakao_nearby",
+        lambda _festival: (_ for _ in ()).throw(RuntimeError("API 실패")),
+    )
+
+    places, metadata = live_data.get_kakao_nearby_places(
+        "busan_sea_festival",
+        FESTIVAL,
+        now=datetime(2026, 7, 23, 13),
+    )
+
+    assert places.empty
+    assert metadata["source"] == "kakao_unavailable"
+    assert "부분 수집 캐시" not in places.get(
+        "place_name",
+        pd.Series(dtype=str),
+    ).tolist()
+    assert metadata["offline_snapshot"]["complete"] is True
+    assert metadata["offline_snapshot"]["csv_row_count"] >= 200
+
+
+def test_kakao_nearby_can_use_complete_stale_cache_without_api_key(
+    monkeypatch,
+    tmp_path,
+):
+    monkeypatch.setattr(live_data, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(live_data, "KAKAO_REST_API_KEY", "")
+    collection_metadata = {
+        "complete": True,
+        "request_count": 7,
+        "category_groups": {"CE7": {"complete": True}},
+        "within_radius_place_count": 1,
+    }
+    live_data._write_cache(
+        "busan_sea_festival",
+        "kakao_nearby",
+        [
+            {
+                "place_name": "완전 수집 캐시",
+                "category": "카페",
+                "distance_m": 10,
+                "map_x": 128.968,
+                "map_y": 35.0464,
+                "place_url": "",
+            }
+        ],
+        datetime(2026, 7, 20, 12),
+        schema_version=live_data.KAKAO_CACHE_SCHEMA_VERSION,
+        collection_metadata=collection_metadata,
+    )
+
+    places, metadata = live_data.get_kakao_nearby_places(
+        "busan_sea_festival",
+        FESTIVAL,
+        now=datetime(2026, 7, 23, 13),
+    )
+
+    assert places["place_name"].tolist() == ["완전 수집 캐시"]
+    assert metadata["source"] == "kakao_local_search_cache"
+    assert metadata["is_cached"] is True
+    assert metadata["complete"] is True
+    assert metadata["request_count"] == 7
+
+
+def test_normalize_nearby_places_preserves_collection_metadata():
+    places = pd.DataFrame(
+        [
+            {
+                "place_name": "메타데이터 카페",
+                "category": "카페",
+                "distance_m": 10,
+                "map_x": 128.968,
+                "map_y": 35.0464,
+                "place_url": "",
+            }
+        ]
+    )
+    places.attrs["collection_metadata"] = {
+        "complete": True,
+        "request_count": 2,
+    }
+
+    normalized = live_data._normalize_nearby_places(places)
+
+    assert normalized.attrs["collection_metadata"] == {
+        "complete": True,
+        "request_count": 2,
+    }
+
+
+def test_normalize_nearby_places_keeps_rows_but_clears_malformed_coordinates():
+    places = pd.DataFrame(
+        [
+            {
+                "place_name": "위도 누락",
+                "category": "음식",
+                "distance_m": 100,
+                "map_x": 128.968,
+            },
+            {
+                "place_name": "범위 밖 경도",
+                "category": "카페",
+                "distance_m": 200,
+                "map_x": 999,
+                "map_y": 35.0464,
+            },
+            {
+                "place_name": "정상 좌표",
+                "category": "교통",
+                "distance_m": 300,
+                "map_x": 128.969,
+                "map_y": 35.047,
+            },
+        ]
+    )
+
+    normalized = live_data._normalize_nearby_places(places)
+
+    assert normalized["place_name"].tolist() == [
+        "위도 누락",
+        "범위 밖 경도",
+        "정상 좌표",
+    ]
+    assert normalized.loc[:1, ["map_x", "map_y"]].isna().all().all()
+    assert normalized.loc[2, "map_x"] == 128.969
+    assert normalized.loc[2, "map_y"] == 35.047
 
 
 def test_merge_nearby_places_deduplicates_and_keeps_closest():

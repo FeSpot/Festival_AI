@@ -104,3 +104,31 @@ def test_nearby_item_exposes_live_parking_capacity_and_source():
         "official_public_parking"
     )
     assert item["recommendation_eligibility_basis"] == "공영주차장 확인"
+    assert item["metric_id"] == "observed_parking_occupancy"
+    assert item["score_semantics"] == "observed_parking_occupancy"
+    assert item["observed_occupancy"] == {
+        "score": 20.0,
+        "level": "여유",
+        "source": "busan_parking_openapi",
+        "confidence": "high",
+        "observed_at": "2026-08-07T19:05:00+09:00",
+        "freshness_seconds": 120,
+        "occupied_spaces": 20,
+        "available_spaces": 80,
+        "capacity": 100,
+    }
+
+
+def test_parking_proxy_is_exposed_as_access_not_occupancy():
+    predicted = predict_dataframe(
+        pd.DataFrame([_row(live_is_fresh=False)]),
+        _bundle(),
+    ).iloc[0]
+
+    item = _nearby_prediction_item(predicted)
+
+    assert item["metric_id"] == "access_congestion_proxy"
+    assert item["score_semantics"] == "access_congestion_proxy"
+    assert "observed_occupancy" not in item
+    assert item["access_congestion_proxy"]["score"] == 80.0
+    assert item["access_congestion_proxy"]["is_parking_occupancy"] is False

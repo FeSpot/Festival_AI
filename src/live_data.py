@@ -131,6 +131,17 @@ LIVE_PARKING_RECOMMENDATION_BASES = {
     OFFICIAL_SOURCE: "official_openapi_live_parking",
     PUBLIC_PORTAL_SOURCE: "public_operator_live_parking",
 }
+KAKAO_CACHE_SCHEMA_VERSION = 2
+KAKAO_COLLECTION_METADATA_FIELDS = (
+    "complete",
+    "radius_m",
+    "category_group_count",
+    "category_groups",
+    "request_count",
+    "within_radius_place_count",
+    "outside_radius_document_count",
+    "cross_category_duplicate_count",
+)
 
 
 def _cache_path(festival_id: str, kind: str) -> Path:
@@ -148,9 +159,21 @@ def _read_cache(festival_id: str, kind: str) -> dict[str, Any] | None:
     return value if isinstance(value, dict) else None
 
 
-def _write_cache(festival_id: str, kind: str, data: Any, fetched_at: datetime) -> None:
+def _write_cache(
+    festival_id: str,
+    kind: str,
+    data: Any,
+    fetched_at: datetime,
+    *,
+    schema_version: int | None = None,
+    collection_metadata: dict[str, Any] | None = None,
+) -> None:
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     payload = {"fetched_at": fetched_at.isoformat(), "data": data}
+    if schema_version is not None:
+        payload["schema_version"] = schema_version
+    if collection_metadata is not None:
+        payload["collection_metadata"] = collection_metadata
 
     def json_default(value: Any) -> Any:
         if hasattr(value, "item"):
@@ -202,6 +225,100 @@ def _metadata(
     if note:
         result["note"] = note
     return result
+
+
+def _trusted_kakao_cache(
+    cache: dict[str, Any] | None,
+) -> bool:
+    """새 완전성 계약으로 저장된 Kakao 캐시만 신뢰합니다."""
+    if not cache or cache.get("schema_version") != KAKAO_CACHE_SCHEMA_VERSION:
+        return False
+    if not isinstance(cache.get("data"), list):
+        return False
+    collection_metadata = cache.get("collection_metadata")
+    return (
+        isinstance(collection_metadata, dict)
+        and collection_metadata.get("complete") is True
+    )
+
+
+def _kakao_frame_from_cache(cache: dict[str, Any]) -> pd.DataFrame:
+    frame = pd.DataFrame(cache["data"])
+    frame.attrs["collection_metadata"] = dict(
+        cache["collection_metadata"]
+    )
+    return _normalize_nearby_places(frame)
+
+
+def _kakao_metadata(
+    source: str,
+    *,
+    collection_metadata: dict[str, Any],
+    fetched_at: str | None = None,
+    is_cached: bool = False,
+    note: str | None = None,
+) -> dict[str, Any]:
+    result = _metadata(
+        source,
+        fetched_at=fetched_at,
+        is_cached=is_cached,
+        note=note,
+    )
+    result["cache_schema_version"] = KAKAO_CACHE_SCHEMA_VERSION
+    for field in KAKAO_COLLECTION_METADATA_FIELDS:
+        if field in collection_metadata:
+            result[field] = collection_metadata[field]
+    return result
+
+
+def _offline_kakao_snapshot_metadata(
+    festival_id: str,
+) -> dict[str, Any] | None:
+    path = (
+        RAW_DIR
+        / "nearby_places"
+        / f"{festival_id}_nearby_1km.metadata.json"
+    )
+    if not path.exists():
+        return None
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if (
+        not isinstance(value, dict)
+        or value.get("festival_id") != festival_id
+        or value.get("source") != "kakao_local_search"
+        or value.get("complete") is not True
+    ):
+        return None
+    fields = (
+        "source",
+        "source_url",
+        "source_documentation_url",
+        "collected_at",
+        "complete",
+        "radius_m",
+        "category_group_count",
+        "category_groups",
+        "request_count",
+        "within_radius_place_count",
+        "outside_radius_document_count",
+        "cross_category_duplicate_count",
+        "csv_row_count",
+        "csv_sha256",
+    )
+    return {field: value[field] for field in fields if field in value}
+
+
+def _with_offline_kakao_metadata(
+    metadata: dict[str, Any],
+    festival_id: str,
+) -> dict[str, Any]:
+    offline = _offline_kakao_snapshot_metadata(festival_id)
+    if offline is not None:
+        metadata["offline_snapshot"] = offline
+    return metadata
 
 
 def load_local_festival(festival_id: str) -> dict[str, Any]:
@@ -294,8 +411,11 @@ def get_live_festival(
 
 
 def _normalize_nearby_places(places: pd.DataFrame) -> pd.DataFrame:
+    source_attrs = dict(places.attrs)
     if places.empty:
-        return pd.DataFrame(columns=NEARBY_PLACE_COLUMNS)
+        empty = pd.DataFrame(columns=NEARBY_PLACE_COLUMNS)
+        empty.attrs.update(source_attrs)
+        return empty
     result = places.copy()
     result["distance_m"] = pd.to_numeric(result["distance_m"], errors="coerce")
     result = result[result["distance_m"].between(0, MAX_NEARBY_DISTANCE_M)]
@@ -310,10 +430,25 @@ def _normalize_nearby_places(places: pd.DataFrame) -> pd.DataFrame:
         if coordinate not in result:
             result[coordinate] = pd.NA
         result[coordinate] = pd.to_numeric(result[coordinate], errors="coerce")
+
+    # External APIs and offline snapshots occasionally contain only one
+    # coordinate, a non-numeric value, or an out-of-range value.  Automatic
+    # prediction can still use that row's already-validated radial distance,
+    # but downstream route construction must see the coordinate pair as
+    # unavailable instead of receiving a malformed half-pair.  Manual API
+    # input remains strict through ``NearbyPlace`` validation, and direct
+    # prediction callers remain strict in ``_recalculate_coordinate_distances``.
+    valid_coordinate_pair = (
+        result["map_x"].between(-180, 180)
+        & result["map_y"].between(-90, 90)
+    )
+    result.loc[~valid_coordinate_pair, ["map_x", "map_y"]] = pd.NA
     if "place_url" not in result:
         result["place_url"] = ""
     result["place_url"] = result["place_url"].fillna("").astype(str).str.strip()
-    return result[NEARBY_PLACE_COLUMNS].reset_index(drop=True)
+    normalized = result[NEARBY_PLACE_COLUMNS].reset_index(drop=True)
+    normalized.attrs.update(source_attrs)
+    return normalized
 
 
 def get_live_nearby_places(
@@ -359,10 +494,14 @@ def get_live_nearby_places(
             note="TourAPI 갱신 실패로 이전 캐시를 사용했습니다.",
         )
     places = _normalize_nearby_places(load_nearby_places_for_festival(festival_id))
-    return places, _metadata(
+    metadata = _metadata(
         "local_csv",
         note="TourAPI 키가 없거나 조회에 실패하여 저장된 주변 장소를 사용했습니다.",
     )
+    offline = _offline_kakao_snapshot_metadata(festival_id)
+    if offline is not None:
+        metadata["offline_snapshot"] = offline
+    return places, metadata
 
 
 def get_local_bus_stops(
@@ -411,34 +550,62 @@ def get_kakao_nearby_places(
     """카카오 Local API에서 축제장 주변 장소를 조회합니다."""
     now = now or datetime.now()
     cache = _read_cache(festival_id, "kakao_nearby")
+    cache_is_trusted = _trusted_kakao_cache(cache)
     if (
         not force_refresh
+        and cache_is_trusted
         and _cache_is_fresh(cache, now)
-        and isinstance(cache.get("data"), list)
     ):
-        return _normalize_nearby_places(
-            pd.DataFrame(cache["data"])
-        ), _metadata(
+        collection_metadata = dict(cache["collection_metadata"])
+        return _kakao_frame_from_cache(cache), _kakao_metadata(
             "kakao_local_search_cache",
+            collection_metadata=collection_metadata,
             fetched_at=cache.get("fetched_at"),
             is_cached=True,
         )
     if not KAKAO_REST_API_KEY:
-        return pd.DataFrame(columns=NEARBY_PLACE_COLUMNS), _metadata(
-            "kakao_not_configured",
-            note="카카오 REST API 키가 설정되지 않았습니다.",
+        if cache_is_trusted:
+            collection_metadata = dict(cache["collection_metadata"])
+            return _kakao_frame_from_cache(cache), _kakao_metadata(
+                "kakao_local_search_cache",
+                collection_metadata=collection_metadata,
+                fetched_at=cache.get("fetched_at"),
+                is_cached=True,
+                note=(
+                    "카카오 API 키가 없어 완전성이 확인된 이전 캐시를 "
+                    "사용했습니다."
+                ),
+            )
+        return pd.DataFrame(columns=NEARBY_PLACE_COLUMNS), (
+            _with_offline_kakao_metadata(
+                _metadata(
+                    "kakao_not_configured",
+                    note="카카오 REST API 키가 설정되지 않았습니다.",
+                ),
+                festival_id,
+            )
         )
     try:
         places = search_kakao_nearby(festival)
+        collection_metadata = dict(
+            places.attrs.get("collection_metadata", {})
+        )
+        if collection_metadata.get("complete") is not True:
+            raise RuntimeError(
+                "카카오 장소 수집 완전성 metadata가 없습니다."
+            )
         places = _normalize_nearby_places(places)
         _write_cache(
             festival_id,
             "kakao_nearby",
             places.to_dict(orient="records"),
             now,
+            schema_version=KAKAO_CACHE_SCHEMA_VERSION,
+            collection_metadata=collection_metadata,
         )
-        return places, _metadata(
+        return places, _kakao_metadata(
             "kakao_local_search",
+            collection_metadata=collection_metadata,
             fetched_at=now.isoformat(),
         )
     except requests.HTTPError as exc:
@@ -453,16 +620,18 @@ def get_kakao_nearby_places(
             "kakao_unavailable",
             note="카카오 장소 조회에 실패해 다른 장소 데이터만 사용했습니다.",
         )
-    if cache and isinstance(cache.get("data"), list):
-        return _normalize_nearby_places(
-            pd.DataFrame(cache["data"])
-        ), _metadata(
+    if cache_is_trusted:
+        collection_metadata = dict(cache["collection_metadata"])
+        return _kakao_frame_from_cache(cache), _kakao_metadata(
             "kakao_local_search_cache",
+            collection_metadata=collection_metadata,
             fetched_at=cache.get("fetched_at"),
             is_cached=True,
             note="카카오 장소 갱신에 실패하여 이전 값을 사용했습니다.",
         )
-    return pd.DataFrame(columns=NEARBY_PLACE_COLUMNS), unavailable
+    return pd.DataFrame(columns=NEARBY_PLACE_COLUMNS), (
+        _with_offline_kakao_metadata(unavailable, festival_id)
+    )
 
 
 def _merge_nearby_places(*frames: pd.DataFrame) -> pd.DataFrame:

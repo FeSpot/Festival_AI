@@ -9,10 +9,55 @@
     "evaluation_year": 2025,
     "training_rows": 3936,
     "evaluation_rows": 928,
-    "mae": 3.134872047107199,
-    "r2": 0.9092553461070149,
-    "macro_mae": 2.8990586885318756,
-    "macro_r2": 0.9057601500374316,
+    "mae": 2.8670126375730245,
+    "r2": 0.9266151346755356,
+    "macro_mae": 2.6062304048342404,
+    "macro_r2": 0.9266332749458851,
+    "unblended_production_baseline": {
+      "mae": 3.134872047107199,
+      "r2": 0.9092553461070149,
+      "by_festival": {
+        "busan_sea_festival": {
+          "festival_name": "부산바다축제",
+          "status": "evaluated",
+          "training_rows": 1616,
+          "total_rows": 1728,
+          "label_types": [
+            "area_activity_proxy",
+            "mobility_proxy"
+          ],
+          "evaluation_rows": 112,
+          "mae": 8.935593423909115,
+          "r2": 0.07465885310159959
+        },
+        "busan_rock_festival": {
+          "festival_name": "부산국제록페스티벌",
+          "status": "evaluated",
+          "training_rows": 368,
+          "total_rows": 528,
+          "label_types": [
+            "area_activity_proxy",
+            "mobility_proxy"
+          ],
+          "evaluation_rows": 160,
+          "mae": 2.7125888812012335,
+          "r2": 0.9680163706388112
+        },
+        "busan_film_festival": {
+          "festival_name": "부산국제영화제",
+          "status": "evaluated",
+          "training_rows": 1952,
+          "total_rows": 2608,
+          "label_types": [
+            "area_activity_proxy",
+            "mobility_proxy"
+          ],
+          "evaluation_rows": 656,
+          "mae": 2.247500876898571,
+          "r2": 0.9637227025194929
+        }
+      }
+    },
     "by_place_category": {
       "festival_site": {
         "status": "evaluated",
@@ -22,8 +67,8 @@
           "mobility_proxy"
         ],
         "evaluation_rows": 256,
-        "mae": 3.6985777315657336,
-        "r2": 0.8540426220854384
+        "mae": 2.884444538537856,
+        "r2": 0.900748020231552
       },
       "교통": {
         "status": "evaluated",
@@ -33,8 +78,8 @@
           "mobility_proxy"
         ],
         "evaluation_rows": 624,
-        "mae": 2.9902650006965596,
-        "r2": 0.876819864011706
+        "mae": 2.9259133426315307,
+        "r2": 0.8927338405909527
       },
       "음식·카페": {
         "status": "evaluated",
@@ -57,15 +102,84 @@
         "r2": null
       }
     },
+    "by_festival": {
+      "busan_sea_festival": {
+        "festival_name": "부산바다축제",
+        "status": "evaluated",
+        "training_rows": 1616,
+        "total_rows": 1728,
+        "label_types": [
+          "area_activity_proxy",
+          "mobility_proxy"
+        ],
+        "evaluation_rows": 112,
+        "mae": 6.716186887768807,
+        "r2": 0.34844478266337997
+      },
+      "busan_rock_festival": {
+        "festival_name": "부산국제록페스티벌",
+        "status": "evaluated",
+        "training_rows": 368,
+        "total_rows": 528,
+        "label_types": [
+          "area_activity_proxy",
+          "mobility_proxy"
+        ],
+        "evaluation_rows": 160,
+        "mae": 2.7125888812012335,
+        "r2": 0.9680163706388112
+      },
+      "busan_film_festival": {
+        "festival_name": "부산국제영화제",
+        "status": "evaluated",
+        "training_rows": 1952,
+        "total_rows": 2608,
+        "label_types": [
+          "area_activity_proxy",
+          "mobility_proxy"
+        ],
+        "evaluation_rows": 656,
+        "mae": 2.247500876898571,
+        "r2": 0.9637227025194929
+      }
+    },
     "extra_trees": {
       "training_rows": 3840,
       "evaluation_rows": 880,
-      "mae": 3.196319613313047,
+      "mae": 3.1963196133130456,
       "r2": 0.9012539529904656,
       "category_weighting": "balanced_total_weight",
       "excluded_label_types": [
         "area_activity_proxy"
       ]
+    },
+    "festival_model_supplements": {
+      "busan_sea_festival": {
+        "status": "evaluated",
+        "method": "extra_trees_recent_same_venue_hour_profile_blend",
+        "source_venue": "다대포해수욕장",
+        "source_year": 2024,
+        "profile_training_rows": 96,
+        "blend_weight": 0.5,
+        "evaluation_scope": "mobility_proxy_rows",
+        "extra_trees_baseline": {
+          "evaluation_rows": 96,
+          "mae": 10.197775661227302,
+          "r2": 0.022149634711871258
+        },
+        "recent_hour_profile_only": {
+          "evaluation_rows": 96,
+          "mae": 8.7659375,
+          "r2": 0.3049708033154577
+        },
+        "blended_model": {
+          "evaluation_rows": 96,
+          "mae": 7.608468035730276,
+          "r2": 0.3120194883278823
+        },
+        "mae_improvement_over_extra_trees": 2.5893076254970264,
+        "r2_improvement_over_extra_trees": 0.28986985361601103
+      }
     },
     "food_cafe_area_profile": {
       "status": "evaluated",
@@ -83,13 +197,14 @@
       "r2_improvement_over_hour_only": 0.7872532030691136
     },
     "production_components": {
-      "festival_and_transport": "extra_trees",
+      "festival_and_transport": "extra_trees_with_configured_recent_same_venue_profiles",
       "food_and_cafe": "festival_hour_historical_profile",
       "parking": "fresh_live_observation_or_transport_access_proxy"
     }
   },
   "data_limitations": {
     "food_cafe_labels": "Busan administrative-dong monthly/hourly area activity baseline shared by food and cafe; not individual store occupancy or a festival-day observation.",
-    "parking_labels": "No historical parking occupancy labels are present. Fresh live observations override a low-confidence transport access congestion proxy for the matching time slot."
+    "parking_labels": "No historical parking occupancy labels are present. Fresh live observations override a low-confidence transport access congestion proxy for the matching time slot.",
+    "busan_sea_festival": "The venue changed from a multi-beach event in 2022-2023 to Dadaepo-only from 2024. The current model therefore blends the global tree with the latest same-venue hourly mobility profile; the score remains a relative mobility proxy, not attendance."
   }
 }

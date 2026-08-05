@@ -92,6 +92,46 @@ def _bounded_congestion_score(value: object) -> float | None:
     return max(0.0, min(100.0, round(score, 1)))
 
 
+def _blend_festival_recent_hour_profile(
+    raw_score: object,
+    row: pd.Series,
+    model_bundle: dict,
+) -> tuple[object, bool]:
+    profiles = model_bundle.get("festival_recent_hour_profiles", {})
+    if not isinstance(profiles, dict):
+        return raw_score, False
+    profile = profiles.get(str(row.get("festival_id")))
+    if not isinstance(profile, dict):
+        return raw_score, False
+    hourly_scores = profile.get("hourly_scores", {})
+    if not isinstance(hourly_scores, dict):
+        return raw_score, False
+    target_profile = hourly_scores.get(str(row.get("target_type")), {})
+    if not isinstance(target_profile, dict):
+        return raw_score, False
+    try:
+        hour = int(row.get("hour"))
+        profile_score = target_profile.get(
+            hour,
+            target_profile.get(str(hour)),
+        )
+        model_score = float(raw_score)
+        profile_score = float(profile_score)
+        blend_weight = float(profile["blend_weight"])
+    except (TypeError, ValueError, KeyError):
+        return raw_score, False
+    if (
+        not math.isfinite(model_score)
+        or not math.isfinite(profile_score)
+        or not 0 <= blend_weight <= 1
+    ):
+        return raw_score, False
+    return (
+        model_score * (1 - blend_weight) + profile_score * blend_weight,
+        True,
+    )
+
+
 def _category_matches(value: object, aliases: tuple[str, ...]) -> bool:
     normalized = str(value or "").strip().lower()
     tokens = re.findall(r"[a-z0-9]+", normalized)
@@ -196,6 +236,9 @@ def predict_dataframe(
     result["congestion_measurement_type"] = "unavailable"
     result["congestion_source"] = "no_supported_congestion_data"
     result["congestion_confidence"] = "none"
+    result["congestion_metric_id"] = "unavailable"
+    result["parking_occupancy_score"] = float("nan")
+    result["access_congestion_proxy_score"] = float("nan")
     result.loc[
         food_cafe_mask,
         "congestion_source",
@@ -245,6 +288,13 @@ def predict_dataframe(
             scores,
             strict=True,
         ):
+            raw_score, recent_profile_applied = (
+                _blend_festival_recent_hour_profile(
+                    raw_score,
+                    model_input.loc[index],
+                    model_bundle,
+                )
+            )
             score = _bounded_congestion_score(raw_score)
             if score is None:
                 continue
@@ -257,8 +307,22 @@ def predict_dataframe(
             result.at[
                 index,
                 "congestion_source",
-            ] = "festival_congestion_model"
+            ] = (
+                "festival_congestion_model_recent_same_venue_profile"
+                if recent_profile_applied
+                else "festival_congestion_model"
+            )
             result.at[index, "congestion_confidence"] = "low"
+            result.at[index, "congestion_metric_id"] = (
+                "expected_relative_congestion_index"
+            )
+    predicted_transport = (
+        transport_mask & result["congestion_score"].notna()
+    )
+    result.loc[
+        predicted_transport,
+        "congestion_metric_id",
+    ] = "access_congestion_proxy"
     predicted_parking = parking_mask & result["congestion_score"].notna()
     result.loc[
         predicted_parking,
@@ -268,6 +332,14 @@ def predict_dataframe(
         predicted_parking,
         "congestion_source",
     ] = "transport_access_proxy"
+    result.loc[
+        predicted_parking,
+        "congestion_metric_id",
+    ] = "access_congestion_proxy"
+    result.loc[
+        predicted_parking,
+        "access_congestion_proxy_score",
+    ] = result.loc[predicted_parking, "congestion_score"]
 
     area_profile = model_bundle.get("food_cafe_area_profile", {})
     area_names = model_bundle.get(
@@ -313,6 +385,7 @@ def predict_dataframe(
                 "busan_area_activity_profile"
             )
             result.at[index, "congestion_confidence"] = "low"
+            result.at[index, "congestion_metric_id"] = "area_activity_proxy"
 
     if "historical_bus_profile_score" in result:
         bus_profile_scores = pd.to_numeric(
@@ -333,6 +406,9 @@ def predict_dataframe(
                 "bus_boarding_profile_20230731"
             )
             result.at[index, "congestion_confidence"] = "low"
+            result.at[index, "congestion_metric_id"] = (
+                "access_congestion_proxy"
+            )
 
     if {
         "live_congestion_score",
@@ -376,6 +452,14 @@ def predict_dataframe(
             "congestion_score",
         ].apply(congestion_level)
         result.loc[use_live, "congestion_measurement_type"] = "observed"
+        result.loc[use_live, "congestion_metric_id"] = (
+            "observed_parking_occupancy"
+        )
+        result.loc[use_live, "parking_occupancy_score"] = result.loc[
+            use_live,
+            "congestion_score",
+        ]
+        result.loc[use_live, "access_congestion_proxy_score"] = float("nan")
         if "live_congestion_source" in result:
             result.loc[use_live, "congestion_source"] = result.loc[
                 use_live,
@@ -424,6 +508,100 @@ NEARBY_CATEGORY_GROUPS = {
     },
 }
 
+EXPECTED_RELATIVE_CONGESTION_METRIC_NAME = "예상 상대 혼잡지수"
+MINIMUM_REQUIRED_SIGNAL_COUNT = 2
+MINIMUM_REQUIRED_SIGNAL_CONFIDENCE = "low"
+CONFIDENCE_RANK = {
+    "none": 0,
+    "low": 1,
+    "medium": 2,
+    "high": 3,
+}
+
+
+def _normalized_confidence(
+    value: object,
+    *,
+    missing_default: str = "low",
+) -> str:
+    """Normalize confidence while keeping older items without metadata usable."""
+    if value is None:
+        return missing_default
+    try:
+        if pd.isna(value):
+            return missing_default
+    except (TypeError, ValueError):
+        pass
+    normalized = str(value).strip().lower()
+    return normalized if normalized in CONFIDENCE_RANK else "none"
+
+
+def _minimum_confidence(values: list[str]) -> str:
+    if not values:
+        return "none"
+    return min(values, key=lambda value: CONFIDENCE_RANK[value])
+
+
+def _score_summary(
+    items: list[dict],
+    *,
+    capacity_weighted: bool = False,
+) -> dict[str, object]:
+    scored = [
+        (item, score)
+        for item in items
+        if (score := _bounded_congestion_score(item.get("score"))) is not None
+    ]
+    selection = "mean_scored_places"
+    details: dict[str, object] = {}
+    used = scored
+    average_score: float | None
+    if capacity_weighted:
+        average_score, capacity_rows, capacity_details = (
+            _parking_capacity_aggregate(scored)
+        )
+        if average_score is not None:
+            used = capacity_rows
+            details.update(capacity_details)
+            selection = "capacity_weighted_occupancy"
+        else:
+            average_score = (
+                round(sum(score for _, score in scored) / len(scored), 1)
+                if scored
+                else None
+            )
+            selection = "mean_observed_occupancy_score"
+    else:
+        average_score = (
+            round(sum(score for _, score in scored) / len(scored), 1)
+            if scored
+            else None
+        )
+    confidences = [
+        _normalized_confidence(item.get("confidence"))
+        for item, _ in used
+    ]
+    return {
+        "place_count": len(items),
+        "scored_place_count": len(scored),
+        "average_score": average_score,
+        "level": (
+            congestion_level(average_score)
+            if average_score is not None
+            else "정보 없음"
+        ),
+        "confidence": _minimum_confidence(confidences),
+        "selection": selection,
+        "sources": sorted(
+            {
+                str(item.get("source")).strip()
+                for item, _ in used
+                if str(item.get("source") or "").strip()
+            }
+        ),
+        **details,
+    }
+
 
 def _matches_nearby_category(category: object, aliases: tuple[str, ...]) -> bool:
     return _category_matches(category, aliases)
@@ -445,15 +623,6 @@ def build_nearby_category_congestion(
                 settings["aliases"],
             )
         ]
-        scored = [
-            (item, _bounded_congestion_score(item.get("score")))
-            for item in matched
-        ]
-        scored = [
-            (item, score)
-            for item, score in scored
-            if score is not None
-        ]
         matched = sorted(
             matched,
             key=lambda item: (
@@ -462,26 +631,66 @@ def build_nearby_category_congestion(
             ),
             reverse=True,
         )
-        if scored:
-            average_score = round(
-                sum(score for _, score in scored) / len(scored),
-                1,
+        category_summary = _score_summary(matched)
+
+        # A live occupancy percentage and a transport-based estimate answer
+        # different questions. Never average the two for the parking category.
+        # The compatibility ``average_score`` selects observed occupancy when
+        # present, otherwise the access proxy, and ``score_breakdown`` exposes
+        # both canonical values independently.
+        parking_breakdown: dict[str, object] = {}
+        if key == "parking_lots":
+            observed = [
+                item
+                for item in matched
+                if str(item.get("measurement_type") or "").strip().lower()
+                == "observed"
+            ]
+            access_proxy = [
+                item
+                for item in matched
+                if str(item.get("measurement_type") or "").strip().lower()
+                != "observed"
+            ]
+            observed_summary = _score_summary(
+                observed,
+                capacity_weighted=True,
             )
-            level = congestion_level(average_score)
-        else:
-            average_score = None
-            level = "정보 없음"
+            access_summary = _score_summary(access_proxy)
+            if observed_summary["average_score"] is not None:
+                selected = observed_summary
+                selected_semantics = "observed_parking_occupancy"
+            else:
+                selected = access_summary
+                selected_semantics = "access_congestion_proxy"
+            category_summary = selected
+            parking_breakdown = {
+                "score_semantics": selected_semantics,
+                "score_breakdown": {
+                    "observed_occupancy": {
+                        "metric_name": "주차 실측 점유율",
+                        "measurement_type": "observed",
+                        **observed_summary,
+                    },
+                    "access_congestion_proxy": {
+                        "metric_name": "주차장 접근 혼잡 대체값",
+                        "measurement_type": "proxy",
+                        **access_summary,
+                    },
+                },
+            }
 
         result[key] = {
             "category": settings["label"],
             "place_count": len(matched),
-            "average_score": average_score,
-            "level": level,
+            "average_score": category_summary["average_score"],
+            "level": category_summary["level"],
             "places": (
                 matched
                 if place_limit is None
                 else matched[:place_limit]
             ),
+            **parking_breakdown,
         }
     return result
 
@@ -489,18 +698,24 @@ def build_nearby_category_congestion(
 NEARBY_SUMMARY_SIGNAL_GROUPS = (
     {
         "signal_id": "food_cafe_area_activity",
+        "metric_id": "area_activity_proxy",
         "label": "음식·카페 상권 활동",
         "matcher": "food_cafe",
+        "measurement_basis": "predicted_area_activity",
     },
     {
         "signal_id": "transport_access",
-        "label": "대중교통·주차 접근",
+        "metric_id": "access_congestion_proxy",
+        "label": "대중교통·주차 접근 혼잡 대체값",
         "matcher": "transport_access",
+        "measurement_basis": "predicted_or_historical_access_proxy",
     },
     {
         "signal_id": "parking_occupancy",
-        "label": "주차 점유",
+        "metric_id": "observed_parking_occupancy",
+        "label": "주차 실측 점유율",
         "matcher": "parking_occupancy",
+        "measurement_basis": "fresh_observed_occupancy",
     },
 )
 
@@ -586,7 +801,18 @@ def _summary_signal(
         for item in matched
         if (score := _bounded_congestion_score(item.get("score"))) is not None
     ]
-    used = scored
+    confidence_threshold = CONFIDENCE_RANK[
+        MINIMUM_REQUIRED_SIGNAL_CONFIDENCE
+    ]
+    eligible_scored = [
+        (item, score)
+        for item, score in scored
+        if CONFIDENCE_RANK[
+            _normalized_confidence(item.get("confidence"))
+        ]
+        >= confidence_threshold
+    ]
+    used = eligible_scored
     selection = "mean_scored_places"
     signal_details: dict[str, object] = {}
     if settings["signal_id"] == "food_cafe_area_activity":
@@ -598,7 +824,7 @@ def _summary_signal(
             capacity_score,
             capacity_rows,
             capacity_details,
-        ) = _parking_capacity_aggregate(scored)
+        ) = _parking_capacity_aggregate(eligible_scored)
         if capacity_score is not None:
             average_score = capacity_score
             used = capacity_rows
@@ -606,8 +832,12 @@ def _summary_signal(
             signal_details.update(capacity_details)
         else:
             average_score = (
-                round(sum(score for _, score in scored) / len(scored), 1)
-                if scored
+                round(
+                    sum(score for _, score in eligible_scored)
+                    / len(eligible_scored),
+                    1,
+                )
+                if eligible_scored
                 else None
             )
             selection = "mean_observed_occupancy_score"
@@ -618,17 +848,36 @@ def _summary_signal(
             else None
         )
 
+    used_confidences = [
+        _normalized_confidence(item.get("confidence"))
+        for item, _ in used
+    ]
+    signal_confidence = _minimum_confidence(used_confidences)
     signal = {
         "signal_id": settings["signal_id"],
+        "metric_id": settings["metric_id"],
         "label": settings["label"],
+        "measurement_basis": settings["measurement_basis"],
         "place_count": len(matched),
         "scored_place_count": len(scored),
+        "eligible_scored_place_count": len(eligible_scored),
+        "rejected_low_confidence_place_count": (
+            len(scored) - len(eligible_scored)
+        ),
         "used_scored_place_count": len(used),
         "average_score": average_score,
         "level": (
             congestion_level(average_score)
             if average_score is not None
             else "정보 없음"
+        ),
+        "confidence": signal_confidence,
+        "minimum_required_confidence": (
+            MINIMUM_REQUIRED_SIGNAL_CONFIDENCE
+        ),
+        "meets_minimum_confidence_requirement": (
+            average_score is not None
+            and CONFIDENCE_RANK[signal_confidence] >= confidence_threshold
         ),
         "selection": selection,
         "sources": sorted(
@@ -651,7 +900,7 @@ def _summary_signal(
 
 
 def build_nearby_congestion_summary(nearby_items: list[dict]) -> dict:
-    """카테고리별 독립 신호를 동일 가중치로 집계합니다."""
+    """Publish a relative index only when coverage and confidence are adequate."""
     scored_place_count = sum(
         _bounded_congestion_score(item.get("score")) is not None
         for item in nearby_items
@@ -665,8 +914,9 @@ def build_nearby_congestion_summary(nearby_items: list[dict]) -> dict:
         signal
         for signal in signals
         if signal["average_score"] is not None
+        and signal["meets_minimum_confidence_requirement"]
     ]
-    average_score = (
+    candidate_index = (
         round(
             sum(float(signal["average_score"]) for signal in available_signals)
             / len(available_signals),
@@ -675,21 +925,63 @@ def build_nearby_congestion_summary(nearby_items: list[dict]) -> dict:
         if available_signals
         else None
     )
+    meets_signal_requirement = (
+        len(available_signals) >= MINIMUM_REQUIRED_SIGNAL_COUNT
+    )
+    composite_confidence = _minimum_confidence(
+        [str(signal["confidence"]) for signal in available_signals]
+    )
+    meets_confidence_requirement = (
+        bool(available_signals)
+        and CONFIDENCE_RANK[composite_confidence]
+        >= CONFIDENCE_RANK[MINIMUM_REQUIRED_SIGNAL_CONFIDENCE]
+    )
+    if not available_signals:
+        status = (
+            "insufficient_confidence"
+            if any(signal["scored_place_count"] for signal in signals)
+            else "no_supported_signals"
+        )
+    elif not meets_signal_requirement:
+        status = "insufficient_signals"
+    elif not meets_confidence_requirement:
+        status = "insufficient_confidence"
+    else:
+        status = "available"
+    expected_index = candidate_index if status == "available" else None
     return {
+        "metric_name": EXPECTED_RELATIVE_CONGESTION_METRIC_NAME,
+        "expected_relative_congestion_index": expected_index,
         "radius_m": MAX_NEARBY_DISTANCE_M,
         "place_count": len(nearby_items),
         "scored_place_count": scored_place_count,
         "unscored_place_count": len(nearby_items) - scored_place_count,
-        "average_score": average_score,
+        # Backward-compatible alias. Unlike the old field, it is intentionally
+        # withheld when the minimum evidence gate is not met.
+        "average_score": expected_index,
         "level": (
-            congestion_level(average_score)
-            if average_score is not None
+            congestion_level(expected_index)
+            if expected_index is not None
             else "정보 없음"
+        ),
+        "status": status,
+        "confidence": composite_confidence,
+        "confidence_basis": (
+            "minimum_confidence_of_eligible_independent_signals"
+        ),
+        "minimum_required_signal_count": MINIMUM_REQUIRED_SIGNAL_COUNT,
+        "minimum_required_signal_confidence": (
+            MINIMUM_REQUIRED_SIGNAL_CONFIDENCE
+        ),
+        "meets_minimum_signal_requirement": meets_signal_requirement,
+        "meets_minimum_confidence_requirement": (
+            meets_confidence_requirement
         ),
         "aggregation_method": "equal_weighted_independent_signals",
         "aggregation_description": (
-            "음식·카페 상권 활동, 교통 접근, 실제 주차 점유 중 "
-            "사용 가능한 독립 신호를 각각 같은 가중치로 집계"
+            "신뢰도 기준을 충족한 음식·카페 상권 활동, 접근 혼잡 "
+            "대체값, 주차 실측 점유율 중 최소 2개 독립 신호를 "
+            "같은 가중치로 집계한 예상 상대 지수"
         ),
         "signal_count": len(available_signals),
         "composite_signal_count": len(available_signals),
@@ -714,6 +1006,10 @@ def build_nearby_congestion_summary(nearby_items: list[dict]) -> dict:
                     for signal in available_signals
                 }
             ],
+        },
+        "components": {
+            str(signal["metric_id"]): signal
+            for signal in signals
         },
         "signals": signals,
     }
@@ -740,6 +1036,10 @@ def _nearby_prediction_item(place: pd.Series) -> dict:
             "festival_congestion_model",
         ),
         "confidence": place.get("congestion_confidence", "low"),
+        "metric_id": place.get(
+            "congestion_metric_id",
+            "expected_relative_congestion_index",
+        ),
     }
     longitude = _optional_coordinate(place.get("map_x"))
     latitude = _optional_coordinate(place.get("map_y"))
@@ -796,6 +1096,41 @@ def _nearby_prediction_item(place: pd.Series) -> dict:
             value = place.get(source_field)
             if pd.notna(value):
                 item[response_field] = max(0, round(float(value)))
+    if _matches_nearby_category(
+        item["category"],
+        PARKING_CATEGORY_ALIASES,
+    ):
+        metric_payload = {
+            "score": score,
+            "level": item["level"],
+            "source": item["source"],
+            "confidence": item["confidence"],
+        }
+        if item["measurement_type"] == "observed":
+            metric_payload.update(
+                {
+                    field: item[field]
+                    for field in (
+                        "observed_at",
+                        "freshness_seconds",
+                        "occupied_spaces",
+                        "available_spaces",
+                        "capacity",
+                    )
+                    if field in item
+                }
+            )
+            item["score_semantics"] = "observed_parking_occupancy"
+            item["observed_occupancy"] = metric_payload
+        else:
+            item["score_semantics"] = "access_congestion_proxy"
+            item["access_congestion_proxy"] = {
+                **metric_payload,
+                "is_parking_occupancy": False,
+                "interpretation": (
+                    "주차장 점유율이 아닌 주변 교통 기반 접근 혼잡 대체값"
+                ),
+            }
     return item
 
 
@@ -1094,6 +1429,19 @@ def predict_festival_and_nearby(
         else pd.DataFrame()
     )
 
+    nearby_by_slot: dict[tuple[str, int], pd.DataFrame] = {}
+    if len(nearby_pred) > 0:
+        nearby_by_slot = {
+            (str(date), int(hour)): rows.sort_values(
+                "congestion_score",
+                ascending=False,
+            )
+            for (date, hour), rows in nearby_pred.groupby(
+                ["date", "hour"],
+                sort=False,
+            )
+        }
+
     predictions = []
     for _, row in festival_pred.iterrows():
         item = {
@@ -1112,12 +1460,11 @@ def predict_festival_and_nearby(
             ),
         }
 
-        if len(nearby_pred) > 0:
-            subset = nearby_pred[
-                (nearby_pred["date"] == row["date"])
-                & (nearby_pred["hour"] == row["hour"])
-            ]
-            subset = subset.sort_values("congestion_score", ascending=False)
+        if nearby_by_slot:
+            subset = nearby_by_slot.get(
+                (str(row["date"]), int(row["hour"])),
+                nearby_pred.iloc[0:0],
+            )
             nearby_items = [
                 _nearby_prediction_item(place)
                 for _, place in subset.iterrows()

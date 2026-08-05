@@ -61,3 +61,9 @@ profile = lookup_bus_stop_hourly_profile(
     hour=19,
 )
 ```
+
+Docker 런타임 이미지는 `data/raw/transit` 디렉터리 전체를 복사합니다.
+이 복사가 빠지면 API가 `FileNotFoundError`를 가용 데이터 없음으로 처리해
+로컬에는 있는 정류장과 시간 프로필이 컨테이너 응답에서 누락될 수 있습니다.
+이미지는 `TZ=Asia/Seoul`과 `tzdata`도 함께 설정하므로 naive local time을
+사용하는 캐시 기준 시각이 호스트 실행과 동일한 KST를 따릅니다.
