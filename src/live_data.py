@@ -45,6 +45,7 @@ try:
         fetch_official_live_parking,
         fetch_public_portal_live_parking,
     )
+    from .parking_access import apply_verified_visitor_parking_access
     from .predict import load_nearby_places_for_festival
 except ImportError:
     from collect_bus_stops import (
@@ -79,6 +80,7 @@ except ImportError:
         fetch_official_live_parking,
         fetch_public_portal_live_parking,
     )
+    from parking_access import apply_verified_visitor_parking_access
     from predict import load_nearby_places_for_festival
 
 
@@ -1401,6 +1403,7 @@ def build_live_prediction_input(
         )
     )
     nearby = _revalidate_nearby_coordinate_distances(nearby, festival)
+    nearby = apply_verified_visitor_parking_access(nearby, festival_id)
     parking_meta["matched_count"] = parking_matched_count
     parking_meta["added_with_coordinates_count"] = parking_added_count
     parking_mask = nearby["category"].map(_is_parking_category)

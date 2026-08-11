@@ -79,6 +79,13 @@ class NearbyPlace(BaseModel):
         description="최신 장소 정보를 확인할 수 있는 지도 상세 링크",
         json_schema_extra={"example": "https://place.map.kakao.com/1"},
     )
+    recommendation_eligible: bool = Field(
+        default=False,
+        description=(
+            "주차장일 때 축제 일반 관람객 이용이 검증됐는지 여부입니다. "
+            "검증되지 않은 주차장은 1km 혼잡도에서 제외됩니다."
+        ),
+    )
 
     @model_validator(mode="after")
     def require_coordinate_pair(self) -> "NearbyPlace":
@@ -401,6 +408,9 @@ def _route_place_payload(place: dict) -> dict:
         "recommendation_eligible",
         "recommendation_eligibility_source",
         "recommendation_eligibility_basis",
+        "festival_visitor_access_verified",
+        "visitor_access_verification_source_url",
+        "canonical_parking_name",
     )
     return {
         field: place[field]

@@ -5,7 +5,7 @@ from src.predict import (
 
 
 def _place(name, category, score, level="보통"):
-    return {
+    item = {
         "place_name": name,
         "category": category,
         "distance_m": 100,
@@ -14,6 +14,29 @@ def _place(name, category, score, level="보통"):
         "longitude": 129.1,
         "latitude": 35.1,
     }
+    if any(alias in category.lower() for alias in ("주차", "parking", "pk6")):
+        item["recommendation_eligible"] = True
+    return item
+
+
+def test_parking_congestion_excludes_places_unavailable_to_festival_visitors():
+    public = _place("관람객 이용 주차장", "주차", 40)
+    private = _place("아파트 전용 주차장", "주차", 100)
+    private["recommendation_eligible"] = False
+
+    category = build_nearby_category_congestion(
+        [public, private],
+        place_limit=None,
+    )["parking_lots"]
+    summary = build_nearby_congestion_summary([public, private])
+
+    assert category["place_count"] == 1
+    assert category["average_score"] == 40.0
+    assert [place["place_name"] for place in category["places"]] == [
+        "관람객 이용 주차장"
+    ]
+    assert summary["place_count"] == 1
+    assert summary["signals"][0]["place_count"] == 1
 
 
 def test_groups_restaurants_cafes_and_parking_lots():

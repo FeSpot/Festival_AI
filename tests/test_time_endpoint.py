@@ -259,13 +259,14 @@ def test_predict_time_parking_route_excludes_private_parking(monkeypatch):
         for item in result["nearby_1km_congestion"]
         if item["category"] == "주차"
     }
-    assert "다대대우아파트 주차장" in parking_places
-    assert (
-        parking_places["다대대우아파트 주차장"][
-            "recommendation_eligible"
-        ]
-        is False
-    )
+    assert "다대대우아파트 주차장" not in parking_places
+    category_parking_names = {
+        item["place_name"]
+        for item in result["nearby_1km_category_congestion"][
+            "parking_lots"
+        ]["places"]
+    }
+    assert "다대대우아파트 주차장" not in category_parking_names
     parking_step = result["recommended_route"]["steps"][0]
     assert parking_step["status"] == "available"
     assert parking_step["place"]["place_name"] == "테스트 공영주차장"

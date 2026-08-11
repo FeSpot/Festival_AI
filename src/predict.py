@@ -607,12 +607,40 @@ def _matches_nearby_category(category: object, aliases: tuple[str, ...]) -> bool
     return _category_matches(category, aliases)
 
 
+def _truthy(value: object) -> bool:
+    return value is True or str(value).strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }
+
+
+def _is_festival_visitor_eligible_place(item: dict) -> bool:
+    """Fail closed for parking while leaving every non-parking place intact."""
+
+    if not _matches_nearby_category(
+        item.get("category"),
+        PARKING_CATEGORY_ALIASES,
+    ):
+        return True
+    return _truthy(item.get("recommendation_eligible"))
+
+
+def _visitor_eligible_nearby_items(nearby_items: list[dict]) -> list[dict]:
+    return [
+        item
+        for item in nearby_items
+        if _is_festival_visitor_eligible_place(item)
+    ]
+
+
 def build_nearby_category_congestion(
     nearby_items: list[dict],
     *,
     place_limit: int | None = 10,
 ) -> dict[str, dict]:
     """음식점·카페·주차장의 평균 혼잡도와 장소 목록을 구성합니다."""
+    nearby_items = _visitor_eligible_nearby_items(nearby_items)
     result = {}
     for key, settings in NEARBY_CATEGORY_GROUPS.items():
         matched = [
@@ -901,6 +929,7 @@ def _summary_signal(
 
 def build_nearby_congestion_summary(nearby_items: list[dict]) -> dict:
     """Publish a relative index only when coverage and confidence are adequate."""
+    nearby_items = _visitor_eligible_nearby_items(nearby_items)
     scored_place_count = sum(
         _bounded_congestion_score(item.get("score")) is not None
         for item in nearby_items
@@ -1074,9 +1103,16 @@ def _nearby_prediction_item(place: pd.Series) -> dict:
             or str(recommendation_eligible).strip().lower()
             in {"1", "true", "yes"}
         )
+    visitor_access_verified = place.get("festival_visitor_access_verified")
+    if pd.notna(visitor_access_verified):
+        item["festival_visitor_access_verified"] = _truthy(
+            visitor_access_verified
+        )
     for field in (
         "recommendation_eligibility_source",
         "recommendation_eligibility_basis",
+        "visitor_access_verification_source_url",
+        "canonical_parking_name",
     ):
         value = _optional_text(place.get(field))
         if value is not None:
@@ -1139,6 +1175,9 @@ NEARBY_PASSTHROUGH_FIELDS = (
     "recommendation_eligible",
     "recommendation_eligibility_source",
     "recommendation_eligibility_basis",
+    "festival_visitor_access_verified",
+    "visitor_access_verification_source_url",
+    "canonical_parking_name",
     "transport_type",
     "stop_id",
     "ars_no",
@@ -1469,6 +1508,7 @@ def predict_festival_and_nearby(
                 _nearby_prediction_item(place)
                 for _, place in subset.iterrows()
             ]
+            nearby_items = _visitor_eligible_nearby_items(nearby_items)
             item["nearby_1km_congestion"] = (
                 nearby_items
                 if include_all_nearby
