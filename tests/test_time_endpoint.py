@@ -120,6 +120,17 @@ def test_predict_time_returns_festival_and_nearby_congestion(monkeypatch):
         == 1
     )
     assert result["data_metadata"] == METADATA
+    assert "selected_visit_plan" not in result
+    assert "recommended_route" not in result
+
+
+def test_visit_plan_endpoint_and_schema_are_removed():
+    client = TestClient(app)
+
+    assert client.get("/visit-plan/options").status_code == 404
+    openapi = client.get("/openapi.json").json()
+    assert "/visit-plan/options" not in openapi["paths"]
+    assert "VisitPlanSelection" not in openapi["components"]["schemas"]
 
 
 def test_predict_time_returns_all_collected_places(monkeypatch):
@@ -164,47 +175,7 @@ def test_predict_time_returns_all_collected_places(monkeypatch):
     assert len(restaurants["places"]) == place_count
 
 
-def test_predict_time_builds_single_transport_and_multiple_stop_route(
-    monkeypatch,
-):
-    _mock_live_input(monkeypatch)
-
-    response = TestClient(app).post(
-        "/predict/time",
-        json={
-            "festival_id": "busan_sea_festival",
-            "date": "2026-08-07",
-            "time": "19:00",
-            "visit_plan": {
-                "arrival_mode": "public_transport",
-                "stops": ["restaurant", "cafe"],
-            },
-        },
-    )
-
-    assert response.status_code == 200
-    result = response.json()
-    assert result["selected_visit_plan"] == {
-        "arrival_mode": "public_transport",
-        "stops": ["restaurant", "cafe"],
-    }
-    route = result["recommended_route"]
-    assert route["operating_hours_used"] is False
-    assert [step["purpose"] for step in route["steps"]] == [
-        "public_transport",
-        "restaurant",
-        "cafe",
-    ]
-    assert all(step["status"] == "available" for step in route["steps"])
-    assert route["steps"][1]["place"]["place_url"].endswith("/restaurant")
-    assert route["steps"][2]["place"]["place_url"].endswith("/cafe")
-    assert route["route_status"] == "complete"
-    assert route["segments"][-1]["to"]["purpose"] == "festival"
-    assert route["segments"][-1]["to"]["name"] == "부산바다축제"
-    assert all(segment["distance_m"] >= 0 for segment in route["segments"])
-
-
-def test_predict_time_parking_route_excludes_private_parking(monkeypatch):
+def test_predict_time_parking_congestion_excludes_private_parking(monkeypatch):
     places = pd.concat(
         [
             NEARBY_PLACES,
@@ -248,7 +219,6 @@ def test_predict_time_parking_route_excludes_private_parking(monkeypatch):
             "festival_id": "busan_sea_festival",
             "date": "2026-08-07",
             "time": "19:00",
-            "visit_plan": {"arrival_mode": "parking"},
         },
     )
 
@@ -267,10 +237,6 @@ def test_predict_time_parking_route_excludes_private_parking(monkeypatch):
         ]["places"]
     }
     assert "다대대우아파트 주차장" not in category_parking_names
-    parking_step = result["recommended_route"]["steps"][0]
-    assert parking_step["status"] == "available"
-    assert parking_step["place"]["place_name"] == "테스트 공영주차장"
-    assert parking_step["place"]["recommendation_eligible"] is True
 
 
 def test_predict_time_returns_400_outside_festival_period(monkeypatch):
@@ -346,40 +312,6 @@ def test_predict_date_returns_recommendation_and_hourly_congestion(monkeypatch):
         assert set(slot) == {"time", "festival_congestion"}
         assert 0 <= slot["festival_congestion"]["score"] <= 100
     assert result["data_metadata"] == METADATA
-
-
-def test_predict_date_returns_route_for_selected_visit_plan(monkeypatch):
-    _mock_live_input(monkeypatch)
-
-    response = TestClient(app).post(
-        "/predict/date",
-        json={
-            "festival_name": "부산바다축제",
-            "date": "2026-08-07",
-            "visit_plan": {
-                "arrival_mode": "parking",
-                "stops": ["restaurant", "cafe"],
-            },
-        },
-    )
-
-    assert response.status_code == 200
-    result = response.json()
-    assert result["recommended_route"]["basis"]["time"] == (
-        result["recommended_arrival"]["time"]
-    )
-    assert [
-        step["purpose"]
-        for step in result["recommended_route"]["steps"]
-    ] == ["parking", "restaurant", "cafe"]
-    assert result["recommended_route"]["operating_hours_used"] is False
-    assert result["recommended_route"]["route_status"] == "complete"
-    assert result["recommended_route"]["segments"][-1]["to"][
-        "purpose"
-    ] == "festival"
-    parking_step = result["recommended_route"]["steps"][0]
-    assert parking_step["status"] == "available"
-    assert parking_step["place"]["recommendation_eligible"] is True
 
 
 def test_predict_date_rejects_unsupported_festival_name():

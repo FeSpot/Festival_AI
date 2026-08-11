@@ -48,10 +48,6 @@ def test_predict_smoke_with_trained_festival_demo_input():
     assert len(result["predictions"]) == 1
     score = result["predictions"][0]["festival_congestion"]["score"]
     assert 0 <= score <= 100
-    assert result["festival_location"] == {
-        "longitude": 128.9666,
-        "latitude": 35.0475,
-    }
     assert result["arrival_recommendations"][0]["recommended_arrival_time"] == "19:00"
     category_result = result["predictions"][0][
         "nearby_1km_category_congestion"

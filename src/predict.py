@@ -1370,7 +1370,6 @@ def predict_festival_and_nearby(
     festival: dict,
     nearby_places: pd.DataFrame,
     *,
-    include_route_candidates: bool = False,
     include_all_nearby: bool = False,
     target_date: str | None = None,
     target_hour: int | None = None,
@@ -1523,16 +1522,10 @@ def predict_festival_and_nearby(
                     place_limit=None if include_all_nearby else 10,
                 )
             )
-            if include_route_candidates:
-                item["_route_candidates"] = nearby_items
         predictions.append(item)
 
     return {
         "festival_name": festival["festival_name"],
-        "festival_location": {
-            "longitude": map_x,
-            "latitude": map_y,
-        },
         "start_date": festival["start_date"],
         "end_date": festival["end_date"],
         "days": int(festival["days"]),

@@ -80,7 +80,6 @@ def test_predict_date_limits_prediction_rows_to_requested_date(monkeypatch):
         captured_calls.append(kwargs)
         return {
             "festival_name": "부산바다축제",
-            "festival_location": {"longitude": 128.968, "latitude": 35.046},
             "arrival_recommendations": [
                 {
                     "date": "2026-08-08",

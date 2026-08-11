@@ -199,34 +199,6 @@ PARKING_PORTAL_FALLBACK_ENABLED=true
 `hourly_congestion`이 포함됩니다. 이 API의 시간대별 응답에는 축제장
 혼잡도만 포함되고 주변 1km 혼잡도는 포함되지 않습니다.
 
-`/predict/time` 또는 `/predict/date` 요청에 `visit_plan`을 넣으면 선택된
-장소부터 축제장까지 실제 장소 좌표로 계산한 구간별 `from`, `to`,
-`distance_m`, `duration_seconds`, `duration_minutes`, `travel_mode`를
-`recommended_route`로 반환합니다. 혼잡 점수가 낮은 장소를 먼저 고르고,
-점수가 같을 때만 직전 선택 장소와의 좌표 기반 구간거리를 사용합니다.
-
-```json
-{
-  "festival_id": "busan_sea_festival",
-  "date": "2026-08-07",
-  "time": "19:00",
-  "visit_plan": {
-    "arrival_mode": "parking",
-    "stops": ["restaurant", "cafe"],
-    "travel_mode": "walking"
-  }
-}
-```
-
-기본 `ROUTING_PROVIDER=coordinate`는 외부 지도 API 없이 WGS84 대권거리와
-도보·자전거·대중교통·자동차별 평균 속도로 이동시간을 계산하므로 응답의
-`estimated`가 `true`입니다. `ROUTING_PROVIDER=kakao`와
-`KAKAO_MOBILITY_REST_API_KEY`를 설정하고 `travel_mode=driving`을 요청하면
-카카오모빌리티 자동차 길찾기 거리·시간을 사용합니다. 카카오 API 실패,
-키 누락, 또는 자동차 이외 이동수단은 좌표 계산으로 자동 대체되며
-`route_source=coordinate_haversine_fallback`, `fallback_used=true`로
-구분됩니다.
-
 ## 주의
 
 `data/processed/historical_training_data.csv`는 공공데이터포털 부산교통공사 시간대별 승하차인원을 축제별 주변 역 기준으로 변환한 학습 데이터입니다.
