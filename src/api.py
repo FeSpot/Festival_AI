@@ -468,3 +468,323 @@ def predict_at_date(request: DatePredictionRequest) -> dict:
         "data_metadata": metadata,
     }
     return result
+    
+# ------------------------------------------------------------
+# 커뮤니티                                    
+# ------------------------------------------------------------
+
+import os
+from pathlib import Path
+
+import torch
+from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+try:
+    from .location_normalizer import normalize_location
+except ImportError:
+    from location_normalizer import normalize_location
+
+
+# ------------------------------------------------------------
+# Community NLP Model Configuration
+# ------------------------------------------------------------
+
+COMMUNITY_LABELS = [
+    "여유",
+    "보통",
+    "혼잡",
+    "매우혼잡",
+]
+
+# 환경변수가 있으면 환경변수를 우선 사용
+# 없으면 프로젝트의 models/congestion-klue-bert-edge-v2 사용
+_DEFAULT_COMMUNITY_MODEL_DIR = (
+    Path(__file__).resolve().parents[1]
+    / "models"
+    / "congestion-klue-bert-edge-v2"
+)
+
+COMMUNITY_MODEL_DIR = os.getenv(
+    "COMMUNITY_MODEL_DIR",
+    str(_DEFAULT_COMMUNITY_MODEL_DIR),
+)
+
+community_tokenizer = None
+community_model = None
+
+community_device = torch.device(
+    "cuda" if torch.cuda.is_available() else "cpu"
+)
+
+
+# ------------------------------------------------------------
+# Request / Response Models
+# ------------------------------------------------------------
+
+class CommunityPredictRequest(BaseModel):
+    text: str = Field(
+        min_length=2,
+        max_length=500,
+        json_schema_extra={
+            "example": "사람이 너무 많아서 앞으로 움직이기 힘들어요"
+        },
+    )
+
+
+class CommunityPredictResponse(BaseModel):
+    label: str
+    label_id: int
+    confidence: float
+    probabilities: dict[str, float]
+
+
+class LocationNormalizeRequest(BaseModel):
+    location: str = Field(
+        min_length=1,
+        max_length=100,
+        json_schema_extra={
+            "example": "메인 스테이지"
+        },
+    )
+
+
+class LocationNormalizeResponse(BaseModel):
+    original_location: str
+    normalized_location: str
+    confidence: float
+    match_method: str
+
+
+class CommunityAnalyzeRequest(BaseModel):
+    location: str = Field(
+        min_length=1,
+        max_length=100,
+        json_schema_extra={
+            "example": "메인 스테이지"
+        },
+    )
+
+    text: str = Field(
+        min_length=2,
+        max_length=500,
+        json_schema_extra={
+            "example": "사람이 너무 많아서 움직이기 힘들어요"
+        },
+    )
+
+
+class CommunityAnalyzeResponse(BaseModel):
+    original_location: str
+    normalized_location: str
+    location_confidence: float
+    location_match_method: str
+    congestion: CommunityPredictResponse
+
+
+# ------------------------------------------------------------
+# Model Loader
+# ------------------------------------------------------------
+
+def load_community_model():
+    """
+    커뮤니티 혼잡도 KLUE-BERT 모델을 최초 요청 시 한 번만 로딩한다.
+
+    모델이 이미 로딩되어 있으면 다시 로딩하지 않는다.
+    """
+
+    global community_tokenizer
+    global community_model
+
+    if (
+        community_tokenizer is not None
+        and community_model is not None
+    ):
+        return
+
+    model_path = Path(COMMUNITY_MODEL_DIR)
+
+    if not model_path.exists():
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "커뮤니티 혼잡도 모델을 찾을 수 없습니다. "
+                f"모델 경로: {COMMUNITY_MODEL_DIR}"
+            ),
+        )
+
+    try:
+        community_tokenizer = AutoTokenizer.from_pretrained(
+            str(model_path)
+        )
+
+        community_model = (
+            AutoModelForSequenceClassification.from_pretrained(
+                str(model_path)
+            )
+        )
+
+        community_model.to(community_device)
+        community_model.eval()
+
+    except Exception as exc:
+        community_tokenizer = None
+        community_model = None
+
+        raise HTTPException(
+            status_code=503,
+            detail=f"커뮤니티 혼잡도 모델 로딩 실패: {exc}",
+        ) from exc
+
+
+# ------------------------------------------------------------
+# Prediction
+# ------------------------------------------------------------
+
+def run_community_prediction(
+    text: str,
+) -> CommunityPredictResponse:
+
+    load_community_model()
+
+    encoded = community_tokenizer(
+        text.strip(),
+        return_tensors="pt",
+        truncation=True,
+        max_length=128,
+    )
+
+    encoded = {
+        key: value.to(community_device)
+        for key, value in encoded.items()
+    }
+
+    with torch.inference_mode():
+
+        logits = community_model(
+            **encoded
+        ).logits[0]
+
+        probabilities = torch.softmax(
+            logits,
+            dim=-1,
+        ).cpu().tolist()
+
+    label_id = int(
+        max(
+            range(len(probabilities)),
+            key=lambda index: probabilities[index],
+        )
+    )
+
+    return CommunityPredictResponse(
+        label=COMMUNITY_LABELS[label_id],
+
+        label_id=label_id,
+
+        confidence=round(
+            float(probabilities[label_id]),
+            6,
+        ),
+
+        probabilities={
+            COMMUNITY_LABELS[index]: round(
+                float(probability),
+                6,
+            )
+            for index, probability
+            in enumerate(probabilities)
+        },
+    )
+
+
+# ------------------------------------------------------------
+# API 1
+# 커뮤니티 문장 혼잡도 분류
+# ------------------------------------------------------------
+
+@app.post(
+    "/api/v1/congestion/predict",
+    response_model=CommunityPredictResponse,
+    tags=["Community AI"],
+)
+def predict_community_congestion(
+    request: CommunityPredictRequest,
+):
+
+    return run_community_prediction(
+        request.text
+    )
+
+
+# ------------------------------------------------------------
+# API 2
+# 장소명 표준화
+#
+# 예:
+# 메인 스테이지
+# Main Stage
+# 본무대
+#
+#        ↓
+#
+# 메인무대 앞
+# ------------------------------------------------------------
+
+@app.post(
+    "/api/v1/locations/normalize",
+    response_model=LocationNormalizeResponse,
+    tags=["Community AI"],
+)
+def normalize_community_location(
+    request: LocationNormalizeRequest,
+):
+
+    canonical, confidence, method = normalize_location(
+        request.location
+    )
+
+    return LocationNormalizeResponse(
+        original_location=request.location,
+        normalized_location=canonical,
+        confidence=confidence,
+        match_method=method,
+    )
+
+
+# ------------------------------------------------------------
+# API 3
+# 커뮤니티 제보 통합 분석
+#
+# 장소명 표준화
+# +
+# 혼잡도 NLP 분석
+# ------------------------------------------------------------
+
+@app.post(
+    "/api/v1/community/analyze",
+    response_model=CommunityAnalyzeResponse,
+    tags=["Community AI"],
+)
+def analyze_community_report(
+    request: CommunityAnalyzeRequest,
+):
+
+    canonical, confidence, method = normalize_location(
+        request.location
+    )
+
+    congestion_result = run_community_prediction(
+        request.text
+    )
+
+    return CommunityAnalyzeResponse(
+        original_location=request.location,
+
+        normalized_location=canonical,
+
+        location_confidence=confidence,
+
+        location_match_method=method,
+
+        congestion=congestion_result,
+    )
