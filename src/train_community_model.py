@@ -21,11 +21,20 @@ from transformers import (
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="축제 혼잡도 KLUE-BERT 학습")
-    parser.add_argument("--train-file", default="data/festival_congestion_train.csv")
-    parser.add_argument("--valid-file", default="data/festival_congestion_valid.csv")
+    parser = argparse.ArgumentParser(description="커뮤니티 제보 혼잡도 KLUE-BERT 학습")
+    parser.add_argument(
+        "--train-file",
+        default="data/community/festival_congestion_train.csv",
+    )
+    parser.add_argument(
+        "--valid-file",
+        default="data/community/festival_congestion_valid.csv",
+    )
     parser.add_argument("--model-name", default="klue/bert-base")
-    parser.add_argument("--output-dir", default="models/congestion-klue-bert")
+    parser.add_argument(
+        "--output-dir",
+        default="models/congestion-klue-bert-edge-v2",
+    )
     parser.add_argument("--epochs", type=int, default=4)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--learning-rate", type=float, default=2e-5)
