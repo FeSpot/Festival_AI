@@ -1,2 +1,253 @@
-place_name,category,distance_m
-다대포해수욕장역 주변,교통,300
+﻿place_id,place_name,category,category_group_code,distance_m,map_x,map_y,address,place_url,source
+1563729492,다대포해변공원 1주차장,주차,PK6,21.8,128.9679536,35.0462346,부산 사하구 몰운대1길 14,http://place.map.kakao.com/1563729492,kakao_local_search
+465011415,부산조개구이,음식,FD6,51.6,128.9685162,35.04666165,부산 사하구 다대동 468-3,http://place.map.kakao.com/465011415,kakao_local_search
+12089058,몰운대힘센산꼼장어,음식,FD6,52.1,128.9684469,35.04674388,부산 사하구 몰운대1길 17,http://place.map.kakao.com/12089058,kakao_local_search
+16347092,기장산꼼장어,음식,FD6,52.2,128.9685429,35.04663418,부산 사하구 다대동 468-3,http://place.map.kakao.com/16347092,kakao_local_search
+17121285,남해산꼼장어,음식,FD6,53.1,128.968505,35.04669968,부산 사하구 다대동 468-3,http://place.map.kakao.com/17121285,kakao_local_search
+16723758,자갈치산꼼장어,음식,FD6,54.9,128.9686123,35.04655826,부산 사하구 다대동 468-3,http://place.map.kakao.com/16723758,kakao_local_search
+16490734,통영산꼼장어,음식,FD6,56.2,128.9686204,35.04657525,부산 사하구 몰운대1길 31,http://place.map.kakao.com/16490734,kakao_local_search
+522987994,천우장식당,음식,FD6,62.5,128.9687197,35.04642043,부산 사하구 몰운대1길 31,http://place.map.kakao.com/522987994,kakao_local_search
+16542421,버들집,음식,FD6,65.3,128.9684138,35.04691745,부산 사하구 몰운대1길 15,http://place.map.kakao.com/16542421,kakao_local_search
+27499482,GS25 부산몰운대점,편의점,CS2,65.4,128.968496,35.04686926,부산 사하구 몰운대1길 17,http://place.map.kakao.com/27499482,kakao_local_search
+16896407,포항집,음식,FD6,66.7,128.9687651,35.04639627,부산 사하구 몰운대1길 31,http://place.map.kakao.com/16896407,kakao_local_search
+551040901,카페초이,카페,CE7,79.6,128.968875,35.04622506,부산 사하구 몰운대2길 1,http://place.map.kakao.com/551040901,kakao_local_search
+16696322,백두산,음식,FD6,80.5,128.9684045,35.04707621,부산 사하구 몰운대1길 11,http://place.map.kakao.com/16696322,kakao_local_search
+21338394,다대횟집 육오수산 직영,음식,FD6,84.5,128.9689568,35.04634629,부산 사하구 몰운대2길 7,http://place.map.kakao.com/21338394,kakao_local_search
+26522597,뱅가,카페,CE7,85.1,128.9689676,35.04643263,부산 사하구 몰운대2길 9,http://place.map.kakao.com/26522597,kakao_local_search
+1663659521,문토스트 다대포점,음식,FD6,93.1,128.9689864,35.04611691,부산 사하구 몰운대2길 2,http://place.map.kakao.com/1663659521,kakao_local_search
+1049727719,불쭈왕 본점,음식,FD6,94.4,128.9690351,35.04663881,부산 사하구 몰운대2길 13,http://place.map.kakao.com/1049727719,kakao_local_search
+2054658726,와흘,카페,CE7,98.1,128.9689859,35.04600787,부산 사하구 몰운대1길 37,http://place.map.kakao.com/2054658726,kakao_local_search
+300052541,딴세상,음식,FD6,102.1,128.9691197,35.04664915,부산 사하구 몰운대2길 13,http://place.map.kakao.com/300052541,kakao_local_search
+21360826,다대포 원조해물칼국수,음식,FD6,103.1,128.9683988,35.0472971,부산 사하구 다대로 665,http://place.map.kakao.com/21360826,kakao_local_search
+1379788865,빈스킹토스트 다대점,음식,FD6,103.5,128.9690391,35.04685323,부산 사하구 몰운대2길 17,http://place.map.kakao.com/1379788865,kakao_local_search
+537527970,아낙촌 다대점,음식,FD6,103.7,128.9683968,35.04730344,부산 사하구 다대로 665,http://place.map.kakao.com/537527970,kakao_local_search
+544897674,씨스페이스24 다대포점,편의점,CS2,105.1,128.9691362,35.04669755,부산 사하구 몰운대2길 13,http://place.map.kakao.com/544897674,kakao_local_search
+14567763,김해횟집,음식,FD6,109.2,128.9690151,35.0458551,부산 사하구 몰운대1길 41,http://place.map.kakao.com/14567763,kakao_local_search
+2103829193,분차한,음식,FD6,110.3,128.9691413,35.04682003,부산 사하구 몰운대2길 17,http://place.map.kakao.com/2103829193,kakao_local_search
+1485190592,다대드라,카페,CE7,113.8,128.9691039,35.04694861,부산 사하구 몰운대2길 19,http://place.map.kakao.com/1485190592,kakao_local_search
+9071334,버드나무횟집,음식,FD6,123.5,128.9691448,35.04705698,부산 사하구 몰운대2길 23,http://place.map.kakao.com/9071334,kakao_local_search
+10846946,천우장횟집,음식,FD6,128.2,128.9690803,35.04564856,부산 사하구 몰운대1길 45,http://place.map.kakao.com/10846946,kakao_local_search
+562078056,이지요661,카페,CE7,129.4,128.968837,35.0473792,부산 사하구 다대로 661,http://place.map.kakao.com/562078056,kakao_local_search
+17595412,여보사랑해한우편,음식,FD6,130.1,128.9685856,35.04749864,부산 사하구 다대로 663,http://place.map.kakao.com/17595412,kakao_local_search
+26611362,부산숯불장어꼼장어,음식,FD6,133.5,128.9686298,35.04751594,부산 사하구 다대로 663,http://place.map.kakao.com/26611362,kakao_local_search
+27577628,원조불타는조개구이,음식,FD6,135.3,128.9691004,35.04557254,부산 사하구 몰운대1길 47,http://place.map.kakao.com/27577628,kakao_local_search
+11165379,정우장횟집,음식,FD6,149.9,128.9691853,35.04545581,부산 사하구 몰운대1길 49,http://place.map.kakao.com/11165379,kakao_local_search
+1945774389,이지요661 주차장,주차,PK6,157.8,128.9690043,35.04759548,부산 사하구 다대로 661,http://place.map.kakao.com/1945774389,kakao_local_search
+137383112,쎄쎄마라,음식,FD6,163,128.9692439,35.0453395,부산 사하구 몰운대1길 53,http://place.map.kakao.com/137383112,kakao_local_search
+1210036622,봄날,음식,FD6,163.6,128.9692481,35.04533583,부산 사하구 몰운대1길 53,http://place.map.kakao.com/1210036622,kakao_local_search
+1538005713,셰셰마라 다대포,음식,FD6,164.1,128.9692536,35.04533394,부산 사하구 몰운대1길 53,http://place.map.kakao.com/1538005713,kakao_local_search
+423277804,삼미분식,음식,FD6,167.4,128.9692225,35.04527136,부산 사하구 몰운대1길 53,http://place.map.kakao.com/423277804,kakao_local_search
+16469847,다대포할매집,음식,FD6,177.2,128.9693334,35.04523351,부산 사하구 몰운대1길 55,http://place.map.kakao.com/16469847,kakao_local_search
+16812362,우정식당,음식,FD6,181.1,128.9693387,35.04764862,부산 사하구 다대로 657-1,http://place.map.kakao.com/16812362,kakao_local_search
+248048731,다대포해변공원 몰운대 공영주차장,주차,PK6,185,128.9685727,35.04481509,부산 사하구 몰운대1길 14,http://place.map.kakao.com/248048731,kakao_local_search
+929022322,빙동댕 다대포해수욕장점,카페,CE7,193.7,128.9694102,35.0477475,부산 사하구 다대로 657,http://place.map.kakao.com/929022322,kakao_local_search
+1193390133,CU 다대포해수욕장점,편의점,CS2,193.7,128.9694102,35.0477475,부산 사하구 다대로 657,http://place.map.kakao.com/1193390133,kakao_local_search
+16469760,50년전통가마솥추어탕,음식,FD6,193.8,128.9694102,35.0477484,부산 사하구 다대로 657,http://place.map.kakao.com/16469760,kakao_local_search
+1783343016,돌섬생맥주,음식,FD6,211.9,128.969592,35.04783466,부산 사하구 몰운대2길 41,http://place.map.kakao.com/1783343016,kakao_local_search
+1887469390,도그어바웃,카페,CE7,215.9,128.96686,35.048107,부산 사하구 다대로 680,http://place.map.kakao.com/1887469390,kakao_local_search
+1438306312,원조옛날통닭 다대점,음식,FD6,219.2,128.9668652,35.04814297,부산 사하구 다대로 680,http://place.map.kakao.com/1438306312,kakao_local_search
+17053148,GS25 다대비치점,편의점,CS2,219.9,128.9668565,35.04814671,부산 사하구 다대로 680,http://place.map.kakao.com/17053148,kakao_local_search
+21657195,이디야커피 부산다대포점,카페,CE7,231.4,128.9666454,35.04816275,부산 사하구 다대로 682,http://place.map.kakao.com/21657195,kakao_local_search
+353974741,호맥 부산다대포해수욕장점,음식,FD6,233.5,128.9666748,35.04820103,부산 사하구 다대로 682,http://place.map.kakao.com/353974741,kakao_local_search
+773961145,플랫폼지구인 주차장,주차,PK6,244.7,128.9664812,35.04821588,부산 사하구 다대로 684,http://place.map.kakao.com/773961145,kakao_local_search
+24075241,양평칼국수,음식,FD6,244.8,128.9669776,35.04844394,부산 사하구 다대로 680-1,http://place.map.kakao.com/24075241,kakao_local_search
+1193967191,해월당 다대포점,카페,CE7,245.6,128.9697534,35.04812133,부산 사하구 다대로 655,http://place.map.kakao.com/1193967191,kakao_local_search
+1680116410,다대포해수욕장 버스주차장,주차,PK6,254,128.9658003,35.04778894,부산 사하구 다대동 1552-20,http://place.map.kakao.com/1680116410,kakao_local_search
+418262723,삼도축산,음식,FD6,260,128.9662674,35.0482572,부산 사하구 다대로 686,http://place.map.kakao.com/418262723,kakao_local_search
+1422215715,수백당 다대포점,음식,FD6,279.9,128.9660436,35.04833923,부산 사하구 다대로 690,http://place.map.kakao.com/1422215715,kakao_local_search
+16701635,청마루,음식,FD6,280.1,128.9663329,35.04851929,부산 사하구 다대로 686-1,http://place.map.kakao.com/16701635,kakao_local_search
+202996927,소무거더무거,음식,FD6,280.7,128.9660483,35.04835087,부산 사하구 다대로 690,http://place.map.kakao.com/202996927,kakao_local_search
+1629193413,이나커피,카페,CE7,280.7,128.9660483,35.04835087,부산 사하구 다대로 690,http://place.map.kakao.com/1629193413,kakao_local_search
+973636400,다대포해수욕장역 부산1호선,대중교통,SW8,281.9,128.9657829,35.04816051,부산 사하구 다대로 지하 692,http://place.map.kakao.com/973636400,kakao_local_search
+984137591,조은통닭 다대포비치점,음식,FD6,283.5,128.9663316,35.04855536,부산 사하구 다대로 686-1,http://place.map.kakao.com/984137591,kakao_local_search
+62394792,능이고을,음식,FD6,293.3,128.9661475,35.04855834,부산 사하구 다대로 686-2,http://place.map.kakao.com/62394792,kakao_local_search
+1657100821,가마치통닭 다대점,음식,FD6,297.7,128.9658682,35.04842589,부산 사하구 다대로 692,http://place.map.kakao.com/1657100821,kakao_local_search
+16462875,논두렁감자탕 본점,음식,FD6,299.3,128.9659099,35.04847478,부산 사하구 다대로 692,http://place.map.kakao.com/16462875,kakao_local_search
+20575666,다대대우아파트 주차장,주차,PK6,316.9,128.9676106,35.04924836,부산 사하구 다대낙조1길 12,http://place.map.kakao.com/20575666,kakao_local_search
+384996808,브뤼트피자 다대포해수욕장점,음식,FD6,317.2,128.9703693,35.04853578,부산 사하구 몰운대2길 61,http://place.map.kakao.com/384996808,kakao_local_search
+374703016,맏물소담,카페,CE7,319.6,128.9703377,35.04858766,부산 사하구 몰운대2길 61,http://place.map.kakao.com/374703016,kakao_local_search
+1388702430,서울국밥 다대점,음식,FD6,322.5,128.9656044,35.0485311,부산 사하구 다대로 694,http://place.map.kakao.com/1388702430,kakao_local_search
+1691426827,조은날,음식,FD6,322.5,128.9656044,35.0485311,부산 사하구 다대로 694,http://place.map.kakao.com/1691426827,kakao_local_search
+308019690,카페아라,카페,CE7,322.5,128.9656044,35.0485311,부산 사하구 다대로 694,http://place.map.kakao.com/308019690,kakao_local_search
+20563059,일광주차장,주차,PK6,323.1,128.9705937,35.0484321,부산 사하구 몰운대2길 70,http://place.map.kakao.com/20563059,kakao_local_search
+1558473175,낙지발이 몇개고,음식,FD6,324,128.9655915,35.04853942,부산 사하구 다대로 694,http://place.map.kakao.com/1558473175,kakao_local_search
+20586056,다대대우아파트 지하주차장,주차,PK6,325.8,128.9680426,35.04934949,부산 사하구 다대낙조1길 12,http://place.map.kakao.com/20586056,kakao_local_search
+29674627,어썸 바,음식,FD6,327.8,128.9655256,35.04853508,부산 사하구 다대로 694,http://place.map.kakao.com/29674627,kakao_local_search
+1407114273,낙조분수대 주차장,주차,PK6,332.7,128.9649886,35.04807426,부산 사하구 다대동 1552-20,http://place.map.kakao.com/1407114273,kakao_local_search
+12437177,덕이네손수제비,음식,FD6,334.7,128.9653947,35.04851557,부산 사하구 다대로 698,http://place.map.kakao.com/12437177,kakao_local_search
+25500441,대우주차장,주차,PK6,337,128.9656923,35.04876759,부산 사하구 다대동 1552-6,http://place.map.kakao.com/25500441,kakao_local_search
+21341990,롯데리아 부산다대포점,음식,FD6,342.4,128.9653133,35.04854663,부산 사하구 다대로 698,http://place.map.kakao.com/21341990,kakao_local_search
+170133942,서끝,음식,FD6,342.7,128.9653592,35.04858914,부산 사하구 다대로 698,http://place.map.kakao.com/170133942,kakao_local_search
+1607319405,중앙 공영주차장,주차,PK6,343.5,128.9646497,35.04778776,부산 사하구 다대동 1674,http://place.map.kakao.com/1607319405,kakao_local_search
+1895474603,이베드과자,음식,FD6,370.9,128.9684552,35.04973752,부산 사하구 다대낙조1길 42,http://place.map.kakao.com/1895474603,kakao_local_search
+1814668796,달콤커피,카페,CE7,371.8,128.9684969,35.04974134,부산 사하구 다대낙조1길 42,http://place.map.kakao.com/1814668796,kakao_local_search
+1043123781,샐러디아 다대포점,음식,FD6,372.5,128.9650365,35.04870071,부산 사하구 다대로 700,http://place.map.kakao.com/1043123781,kakao_local_search
+37047753,블루샥 부산다대포점,카페,CE7,375.8,128.9649558,35.04867228,부산 사하구 다대로 700,http://place.map.kakao.com/37047753,kakao_local_search
+215544184,달그래드,음식,FD6,377.2,128.9649585,35.04869386,부산 사하구 다대로 700,http://place.map.kakao.com/215544184,kakao_local_search
+1228495839,산책,카페,CE7,377.2,128.9649585,35.04869386,부산 사하구 다대로 700,http://place.map.kakao.com/1228495839,kakao_local_search
+12294934,GS25 다대포점,편의점,CS2,384.7,128.9650817,35.04889554,부산 사하구 다대로 702,http://place.map.kakao.com/12294934,kakao_local_search
+35607270,컴포즈커피 다대포해수욕장점,카페,CE7,392.1,128.9647763,35.04872746,부산 사하구 다대로 704,http://place.map.kakao.com/35607270,kakao_local_search
+1538697998,미라클라이브,카페,CE7,393,128.9647351,35.04870019,부산 사하구 다대로 704,http://place.map.kakao.com/1538697998,kakao_local_search
+15618852,배스킨라빈스 부산다대포해수욕장점,음식,FD6,393.2,128.9647486,35.04871619,부산 사하구 다대로 704,http://place.map.kakao.com/15618852,kakao_local_search
+325289144,커피에반하다 부산다대포점,카페,CE7,394.8,128.9647379,35.04872808,부산 사하구 다대로 704,http://place.map.kakao.com/325289144,kakao_local_search
+485486833,다대포밀면,음식,FD6,402,128.9652295,35.04921307,부산 사하구 다대낙조1길 5,http://place.map.kakao.com/485486833,kakao_local_search
+562822725,꼬김빱 다대직영점,음식,FD6,402,128.964645,35.0487386,부산 사하구 다대로 704,http://place.map.kakao.com/562822725,kakao_local_search
+1485351675,하삼동커피 부산다대포해수욕장역점,카페,CE7,403.4,128.9646489,35.04876106,부산 사하구 다대로 704,http://place.map.kakao.com/1485351675,kakao_local_search
+21241047,돼지꿈,음식,FD6,404.3,128.96516,35.04919166,부산 사하구 다대낙조1길 5,http://place.map.kakao.com/21241047,kakao_local_search
+14107258,대구북성로 다대점,음식,FD6,404.7,128.964739,35.04886324,부산 사하구 다대로 704-1,http://place.map.kakao.com/14107258,kakao_local_search
+324656849,우리할매떡볶이 부산다대점,음식,FD6,405,128.9659321,35.04962975,부산 사하구 다대낙조1길 12,http://place.map.kakao.com/324656849,kakao_local_search
+16406214,해피타임,음식,FD6,409.1,128.9649149,35.04906857,부산 사하구 다대로 702-2,http://place.map.kakao.com/16406214,kakao_local_search
+798153719,소요리,음식,FD6,409.9,128.9659112,35.04967064,부산 사하구 다대낙조1길 12,http://place.map.kakao.com/798153719,kakao_local_search
+361076952,더벤티 다대포점,카페,CE7,410.2,128.964548,35.04875819,부산 사하구 다대로 704,http://place.map.kakao.com/361076952,kakao_local_search
+12294783,GS25 다대성원점,편의점,CS2,410.5,128.9699375,35.04976572,부산 사하구 다대로 636,http://place.map.kakao.com/12294783,kakao_local_search
+12719259,명동김밥칼국수,음식,FD6,411.1,128.9694679,35.04992474,부산 사하구 다대낙조1길 51,http://place.map.kakao.com/12719259,kakao_local_search
+574966827,두이 무한,카페,CE7,411.8,128.9694583,35.04993391,부산 사하구 다대낙조1길 51,http://place.map.kakao.com/574966827,kakao_local_search
+8429295,서울떡집,음식,FD6,412.1,128.9694638,35.04993562,부산 사하구 다대낙조1길 51,http://place.map.kakao.com/8429295,kakao_local_search
+21445002,녹두랑전이랑,음식,FD6,412.6,128.9648646,35.04907299,부산 사하구 다대로 702-2,http://place.map.kakao.com/21445002,kakao_local_search
+16218324,이창명의자장면시키신분 다대1호점,음식,FD6,413.5,128.9648704,35.04908821,부산 사하구 다대로 702-2,http://place.map.kakao.com/16218324,kakao_local_search
+1136430248,마라톤,음식,FD6,414.8,128.9648228,35.04906645,부산 사하구 다대로 702-2,http://place.map.kakao.com/1136430248,kakao_local_search
+1979902107,팡카츠,음식,FD6,415.9,128.9648142,35.0490738,부산 사하구 다대로 702-2,http://place.map.kakao.com/1979902107,kakao_local_search
+1899186336,류길상피자 다대점,음식,FD6,417.1,128.9644931,35.04880144,부산 사하구 다대로 704,http://place.map.kakao.com/1899186336,kakao_local_search
+1478034694,다대육구이,음식,FD6,419,128.9645779,35.04890821,부산 사하구 다대로 704-2,http://place.map.kakao.com/1478034694,kakao_local_search
+981752008,2층집,음식,FD6,419.8,128.9647919,35.0491048,부산 사하구 다대로 702-2,http://place.map.kakao.com/981752008,kakao_local_search
+954445244,사계절,음식,FD6,419.8,128.9647919,35.0491048,부산 사하구 다대로 702-2,http://place.map.kakao.com/954445244,kakao_local_search
+1323275615,수경수제만두 다대포점,음식,FD6,419.8,128.9647919,35.0491048,부산 사하구 다대로 702-2,http://place.map.kakao.com/1323275615,kakao_local_search
+799947546,노군꼬치 부산다대포점,음식,FD6,420.3,128.9645761,35.04892446,부산 사하구 다대로 704-2,http://place.map.kakao.com/799947546,kakao_local_search
+676769539,다대포항16번가,음식,FD6,420.4,128.9647876,35.04910938,부산 사하구 다대로 702-2,http://place.map.kakao.com/676769539,kakao_local_search
+107685667,마장동고기집 부산다대포몰운대점,음식,FD6,420.7,128.9647844,35.04911033,부산 사하구 다대로 702-2,http://place.map.kakao.com/107685667,kakao_local_search
+1859791002,다대야,음식,FD6,421.4,128.9650323,35.04930548,부산 사하구 다대낙조1길 7,http://place.map.kakao.com/1859791002,kakao_local_search
+1251188861,아바,음식,FD6,421.5,128.9650301,35.04930462,부산 사하구 다대낙조1길 7,http://place.map.kakao.com/1251188861,kakao_local_search
+998351784,더샵바,음식,FD6,422.9,128.9650037,35.04930234,부산 사하구 다대낙조1길 7,http://place.map.kakao.com/998351784,kakao_local_search
+1000176255,미니오븐,음식,FD6,423.9,128.9647753,35.04914383,부산 사하구 다대로 702-2,http://place.map.kakao.com/1000176255,kakao_local_search
+1780582303,볶으면돼지,음식,FD6,424.9,128.9653682,35.04955688,부산 사하구 다대낙조1길 11,http://place.map.kakao.com/1780582303,kakao_local_search
+328255921,엄지양곱창,음식,FD6,425.5,128.9647031,35.04910444,부산 사하구 다대로 702-2,http://place.map.kakao.com/328255921,kakao_local_search
+1264879477,082돼지생갈비,음식,FD6,428.4,128.964694,35.04913433,부산 사하구 다대로 702-2,http://place.map.kakao.com/1264879477,kakao_local_search
+712671854,흥부전놀부전,음식,FD6,430.9,128.9646042,35.04909072,부산 사하구 다대로 702-2,http://place.map.kakao.com/712671854,kakao_local_search
+26777900,황소양곱창,음식,FD6,431.9,128.9646313,35.04912723,부산 사하구 다대로 702-2,http://place.map.kakao.com/26777900,kakao_local_search
+1292766105,진아식당,음식,FD6,432,128.9651066,35.04947821,부산 사하구 다대낙조1길 9,http://place.map.kakao.com/1292766105,kakao_local_search
+848119962,1985돈쪽갈비,음식,FD6,434.4,128.9648287,35.04931419,부산 사하구 다대낙조1길 11-1,http://place.map.kakao.com/848119962,kakao_local_search
+16520376,묵꼬가자,음식,FD6,438.2,128.9651417,35.04956956,부산 사하구 다대낙조1길 9,http://place.map.kakao.com/16520376,kakao_local_search
+8114436,파리바게뜨 부산몰운대점,음식,FD6,447.9,128.9656171,35.04992864,부산 사하구 다대낙조1길 15,http://place.map.kakao.com/8114436,kakao_local_search
+621778434,고래사 다대포점,음식,FD6,448,128.9641749,35.04892104,부산 사하구 다대로 708,http://place.map.kakao.com/621778434,kakao_local_search
+26644254,설빙 부산사하다대포해수욕장점,카페,CE7,449.8,128.9643909,35.04915276,부산 사하구 다대로 706-1,http://place.map.kakao.com/26644254,kakao_local_search
+9734325,김밥천국 다대점,음식,FD6,451,128.9657131,35.05000369,부산 사하구 다대낙조1길 17,http://place.map.kakao.com/9734325,kakao_local_search
+2119210923,BBQ 다대포해수욕장점,음식,FD6,453.8,128.9650725,35.04970316,부산 사하구 다대낙조1길 11-1,http://place.map.kakao.com/2119210923,kakao_local_search
+1599475256,짬뽕관 부산다대포점,음식,FD6,456.7,128.9643505,35.04920838,부산 사하구 다대로 706-1,http://place.map.kakao.com/1599475256,kakao_local_search
+20586055,도시몰운대아파트 지하주차장,주차,PK6,472.1,128.969089,35.05057615,부산 사하구 다대낙조2길 215,http://place.map.kakao.com/20586055,kakao_local_search
+1204576909,낙동커피,카페,CE7,484.5,128.9658629,35.05039778,부산 사하구 다대낙조2길 3,http://place.map.kakao.com/1204576909,kakao_local_search
+1963033225,코지하우스 다대포점,음식,FD6,486.9,128.9638044,35.04910097,부산 사하구 다대로 712,http://place.map.kakao.com/1963033225,kakao_local_search
+1527903727,다대포돌짜장,음식,FD6,487.7,128.9637935,35.04910115,부산 사하구 다대로 712,http://place.map.kakao.com/1527903727,kakao_local_search
+1688275566,주례축산 다대포직영점,음식,FD6,491.4,128.9701694,35.0504784,부산 사하구 다대로 630,http://place.map.kakao.com/1688275566,kakao_local_search
+1287920199,도담갈비선생 부산다대포점,음식,FD6,505.7,128.9635728,35.04913086,부산 사하구 다대로 714,http://place.map.kakao.com/1287920199,kakao_local_search
+503676548,도담갈비선생 주차장,주차,PK6,506,128.9635752,35.04913713,부산 사하구 다대로 714,http://place.map.kakao.com/503676548,kakao_local_search
+11073016,백두봉삼계탕,음식,FD6,512.2,128.9636718,35.04933022,부산 사하구 다대로 714-1,http://place.map.kakao.com/11073016,kakao_local_search
+22530114,한우고집,음식,FD6,512.3,128.9636853,35.04934442,부산 사하구 다대로 714-1,http://place.map.kakao.com/22530114,kakao_local_search
+1365055201,두리,음식,FD6,515.6,128.9700957,35.05073824,부산 사하구 다대로 626,http://place.map.kakao.com/1365055201,kakao_local_search
+20586054,다대조성하이츠아파트 지하주차장,주차,PK6,517.6,128.9656441,35.05064375,부산 사하구 다대낙조2길 7,http://place.map.kakao.com/20586054,kakao_local_search
+415031529,행운빵빵,음식,FD6,519.9,128.9657773,35.05071459,부산 사하구 다대낙조2길 7,http://place.map.kakao.com/415031529,kakao_local_search
+508540454,스타벅스 다대포해수욕장점,카페,CE7,530.7,128.9633051,35.04921089,부산 사하구 다대로 716,http://place.map.kakao.com/508540454,kakao_local_search
+21430116,마레과자점,음식,FD6,535.1,128.9687663,35.0511942,부산 사하구 다대낙조2길 215,http://place.map.kakao.com/21430116,kakao_local_search
+20280575,샤브향 부산다대포점,음식,FD6,543,128.9631239,35.0491931,부산 사하구 다대로 718,http://place.map.kakao.com/20280575,kakao_local_search
+1710056758,그런날,카페,CE7,561.3,128.9629337,35.04925746,부산 사하구 다대로 720,http://place.map.kakao.com/1710056758,kakao_local_search
+20575660,도시몰운대아파트 주차장,주차,PK6,578.7,128.9692434,35.05152891,부산 사하구 다대낙조2길 215,http://place.map.kakao.com/20575660,kakao_local_search
+755288009,다대집,음식,FD6,596.8,128.9711964,35.05112048,부산 사하구 다대로 617,http://place.map.kakao.com/755288009,kakao_local_search
+16491534,술무꼬안주무꼬,음식,FD6,597.1,128.9712409,35.05110354,부산 사하구 다대로 617,http://place.map.kakao.com/16491534,kakao_local_search
+1328414653,CU 다대한아름점,편의점,CS2,598.5,128.9712445,35.05111609,부산 사하구 다대로 617,http://place.map.kakao.com/1328414653,kakao_local_search
+79859186,GS25 다대자유점,편의점,CS2,601.9,128.9712724,35.05113817,부산 사하구 다대로 617,http://place.map.kakao.com/79859186,kakao_local_search
+1335689908,이글쿠키즈,음식,FD6,602.3,128.9712617,35.05114736,부산 사하구 다대로 617,http://place.map.kakao.com/1335689908,kakao_local_search
+9417652,자유각,음식,FD6,602.4,128.9712801,35.05113985,부산 사하구 다대로 617,http://place.map.kakao.com/9417652,kakao_local_search
+19692453,다대꼬김 본점,음식,FD6,632.1,128.9637153,35.05087146,부산 사하구 다대낙조2길 15,http://place.map.kakao.com/19692453,kakao_local_search
+1510403879,더벤티 다대자유점,카페,CE7,644,128.9711177,35.05163183,부산 사하구 다대로 613,http://place.map.kakao.com/1510403879,kakao_local_search
+21336173,맥시칸치킨 다대C점,음식,FD6,651.9,128.971176,35.05168766,부산 사하구 다대로 613,http://place.map.kakao.com/21336173,kakao_local_search
+20575653,도시몰운대아파트 주차장,주차,PK6,657.5,128.9684077,35.05232471,부산 사하구 다대낙조2길 14,http://place.map.kakao.com/20575653,kakao_local_search
+20586068,다대자유아파트 지하주차장,주차,PK6,661.2,128.9721015,35.05134548,부산 사하구 다대로 617,http://place.map.kakao.com/20586068,kakao_local_search
+2132252049,정원오리촌 다대직영점,음식,FD6,669,128.9706323,35.05204706,부산 사하구 다대로 610,http://place.map.kakao.com/2132252049,kakao_local_search
+1906584568,사실빙 다대점,카페,CE7,669.8,128.9705923,35.05206754,부산 사하구 다대로 610,http://place.map.kakao.com/1906584568,kakao_local_search
+20575681,다대자유아파트 주차장,주차,PK6,733.3,128.9729114,35.05166755,부산 사하구 다대로 617,http://place.map.kakao.com/20575681,kakao_local_search
+20562890,응봉초등학교 주차장,주차,PK6,768.5,128.965081,35.05289415,부산 사하구 다대낙조2길 26,http://place.map.kakao.com/20562890,kakao_local_search
+1095196937,호호감자탕 다대포점,음식,FD6,775.7,128.9706119,35.05306844,부산 사하구 다대로 598,http://place.map.kakao.com/1095196937,kakao_local_search
+999177168,햇살가득공방,음식,FD6,825.7,128.9679927,35.05384545,부산 사하구 윤공단로17번길 29,http://place.map.kakao.com/999177168,kakao_local_search
+202516270,행복을짓는 수향촌밥상,음식,FD6,827,128.9704676,35.05358537,부산 사하구 다대로 592,http://place.map.kakao.com/202516270,kakao_local_search
+1364627054,노상공영주차장,주차,PK6,839.9,128.9684767,35.05396376,부산 사하구 다대동 964,http://place.map.kakao.com/1364627054,kakao_local_search
+2002562992,당신의꽃집&꽃다방,카페,CE7,840.8,128.9679872,35.05398072,부산 사하구 윤공단로 23-5,http://place.map.kakao.com/2002562992,kakao_local_search
+1322923523,장수촌 다대점,음식,FD6,841.8,128.9704448,35.05372813,부산 사하구 다대로 590,http://place.map.kakao.com/1322923523,kakao_local_search
+2139910866,이바우국밥 다대장림점,음식,FD6,863.8,128.9679406,35.05418785,부산 사하구 윤공단로 23-4,http://place.map.kakao.com/2139910866,kakao_local_search
+1686543813,냉면쟁이고기꾼 부산사하다대점,음식,FD6,866,128.9679291,35.05420696,부산 사하구 윤공단로 23-4,http://place.map.kakao.com/1686543813,kakao_local_search
+21327080,BHC치킨 몰운대롯데캐슬점,음식,FD6,883.4,128.967901,35.05436332,부산 사하구 윤공단로 23-1,http://place.map.kakao.com/21327080,kakao_local_search
+1277028734,일성횟집,음식,FD6,884.4,128.9712223,35.05393268,부산 사하구 다대동로6번길 2,http://place.map.kakao.com/1277028734,kakao_local_search
+16867955,동명돼지국밥,음식,FD6,884.7,128.9711004,35.05396891,부산 사하구 다대동로 2,http://place.map.kakao.com/16867955,kakao_local_search
+8100493,킹불라숯불치킨 본점,음식,FD6,885.2,128.9679485,35.05437967,부산 사하구 윤공단로 23-1,http://place.map.kakao.com/8100493,kakao_local_search
+2068545613,신깡통뒷고기 다대포점,음식,FD6,889.1,128.9697165,35.054296,부산 사하구 윤공단로 5-1,http://place.map.kakao.com/2068545613,kakao_local_search
+1239346757,청하소주방,음식,FD6,892.7,128.968846,35.05442008,부산 사하구 윤공단로 15,http://place.map.kakao.com/1239346757,kakao_local_search
+39788090,안단테,음식,FD6,893.4,128.9712407,35.05401259,부산 사하구 다대동로6번길 2,http://place.map.kakao.com/39788090,kakao_local_search
+1606343857,GS25 다대사랑점,편의점,CS2,894.5,128.9700245,35.0542973,부산 사하구 윤공단로 3,http://place.map.kakao.com/1606343857,kakao_local_search
+1089128178,미르카페,카페,CE7,894.8,128.9697363,35.05434524,부산 사하구 윤공단로 5-1,http://place.map.kakao.com/1089128178,kakao_local_search
+1474395700,왔다갈비 다대본점,음식,FD6,899.4,128.9701914,35.05431262,부산 사하구 윤공단로 1,http://place.map.kakao.com/1474395700,kakao_local_search
+1281233524,사하단팥빵,음식,FD6,899.6,128.9703344,35.05428776,부산 사하구 다대로 584,http://place.map.kakao.com/1281233524,kakao_local_search
+1525213260,한잔하지,음식,FD6,900.5,128.9697659,35.05439252,부산 사하구 윤공단로 5-1,http://place.map.kakao.com/1525213260,kakao_local_search
+64119593,촌닭이두마리 다대포점,음식,FD6,900.8,128.9696294,35.05441457,부산 사하구 윤공단로 7,http://place.map.kakao.com/64119593,kakao_local_search
+1189290776,밀박사,음식,FD6,901.4,128.9694264,35.0544458,부산 사하구 윤공단로 9,http://place.map.kakao.com/1189290776,kakao_local_search
+1837815422,CU 다대삼거리점,편의점,CS2,903.8,128.9692815,35.0544833,부산 사하구 윤공단로 11,http://place.map.kakao.com/1837815422,kakao_local_search
+1372887034,메종,카페,CE7,908.2,128.971268,35.05414552,부산 사하구 다대동로 6,http://place.map.kakao.com/1372887034,kakao_local_search
+1899635025,자담치킨 부산다대포점,음식,FD6,908.8,128.9680457,35.05459258,부산 사하구 윤공단로 21-1,http://place.map.kakao.com/1899635025,kakao_local_search
+20517277,삼우주차장,주차,PK6,910.4,128.9721146,35.05389384,부산 사하구 다대동로6번길 1,http://place.map.kakao.com/20517277,kakao_local_search
+1576948902,기운센갈비탕 다대점,음식,FD6,911.1,128.9684866,35.05460525,부산 사하구 윤공단로 17,http://place.map.kakao.com/1576948902,kakao_local_search
+15868058,육탄전 다대점,음식,FD6,914.2,128.9708718,35.05430606,부산 사하구 다대로 585,http://place.map.kakao.com/15868058,kakao_local_search
+1919771262,96길보드차트,음식,FD6,915.3,128.9678641,35.0546496,부산 사하구 윤공단로 23,http://place.map.kakao.com/1919771262,kakao_local_search
+1431166757,CU 다대신우큐브에스점,편의점,CS2,917.7,128.9717989,35.05407561,부산 사하구 다대동로6번길 1,http://place.map.kakao.com/1431166757,kakao_local_search
+1524761103,미미관마라탕 다대포점,음식,FD6,921.5,128.9689157,35.05467489,부산 사하구 윤공단로 15,http://place.map.kakao.com/1524761103,kakao_local_search
+27139506,오후엔치킨 부산점,음식,FD6,924.1,128.961479,35.05276591,부산 사하구 다대낙조2길 85,http://place.map.kakao.com/27139506,kakao_local_search
+872914710,한솥도시락 다대포몰운대점,음식,FD6,924.3,128.9617463,35.05294634,부산 사하구 다대낙조2길 85,http://place.map.kakao.com/872914710,kakao_local_search
+1948290965,미미루,음식,FD6,925,128.9615193,35.05280401,부산 사하구 다대낙조2길 85,http://place.map.kakao.com/1948290965,kakao_local_search
+931866943,하삼동커피 다대포항점,카페,CE7,925.7,128.9701197,35.05456702,부산 사하구 윤공단로 6,http://place.map.kakao.com/931866943,kakao_local_search
+10273882,다다식당,음식,FD6,929,128.9697962,35.05464887,부산 사하구 윤공단로 8,http://place.map.kakao.com/10273882,kakao_local_search
+861209465,GS25 뉴케이프포인트점,편의점,CS2,929.5,128.9617734,35.0530234,부산 사하구 다대낙조2길 85,http://place.map.kakao.com/861209465,kakao_local_search
+79761565,소연아귀,음식,FD6,930.7,128.9723159,35.05401944,부산 사하구 다대동로8번길 8,http://place.map.kakao.com/79761565,kakao_local_search
+1342837238,풍년식당,음식,FD6,931.1,128.9741478,35.0531326,부산 사하구 다대로605번길 31,http://place.map.kakao.com/1342837238,kakao_local_search
+1985012292,명품새우,음식,FD6,931.2,128.9695771,35.05469839,부산 사하구 윤공단로 10,http://place.map.kakao.com/1985012292,kakao_local_search
+8824383,굳세어라 금순아,음식,FD6,932.9,128.9695261,35.05471995,부산 사하구 윤공단로 10,http://place.map.kakao.com/8824383,kakao_local_search
+16838327,독도장어구이,음식,FD6,933.7,128.9698736,35.05468006,부산 사하구 윤공단로 8,http://place.map.kakao.com/16838327,kakao_local_search
+378516232,칠업이네,음식,FD6,933.7,128.9698736,35.05468006,부산 사하구 윤공단로 8,http://place.map.kakao.com/378516232,kakao_local_search
+1820668004,이자매양푼이갈비찜,음식,FD6,933.7,128.9698715,35.05468009,부산 사하구 윤공단로 8,http://place.map.kakao.com/1820668004,kakao_local_search
+17106731,송백숯불갈비,음식,FD6,933.7,128.9698758,35.05468002,부산 사하구 윤공단로 8,http://place.map.kakao.com/17106731,kakao_local_search
+731710084,컴포즈커피 다대포몰운대점,카페,CE7,934.4,128.9618059,35.05309948,부산 사하구 다대낙조2길 85,http://place.map.kakao.com/731710084,kakao_local_search
+1259406676,돼지충전소 다대점,음식,FD6,934.5,128.9695789,35.0547281,부산 사하구 윤공단로 10,http://place.map.kakao.com/1259406676,kakao_local_search
+66937993,구구안동찜닭 다대점,음식,FD6,934.9,128.968541,35.05481705,부산 사하구 윤공단로 18,http://place.map.kakao.com/66937993,kakao_local_search
+1839710654,쿨,음식,FD6,935.1,128.9672585,35.05480542,부산 사하구 윤공단로 25,http://place.map.kakao.com/1839710654,kakao_local_search
+10730719,장터촌두부,음식,FD6,935.4,128.9685816,35.05482,부산 사하구 윤공단로 18,http://place.map.kakao.com/10730719,kakao_local_search
+1364903453,뚜레쥬르 부산다대점,음식,FD6,935.5,128.9703827,35.0546096,부산 사하구 다대로 582,http://place.map.kakao.com/1364903453,kakao_local_search
+18581995,피자에땅 다대포점,음식,FD6,935.9,128.9692557,35.05477661,부산 사하구 윤공단로 12,http://place.map.kakao.com/18581995,kakao_local_search
+1959397790,신떡순 다대점,음식,FD6,935.9,128.9695923,35.0547387,부산 사하구 윤공단로 10,http://place.map.kakao.com/1959397790,kakao_local_search
+982104912,샬롬편안한식탁,음식,FD6,936.9,128.9615361,35.05295424,부산 사하구 다대낙조2길 85,http://place.map.kakao.com/982104912,kakao_local_search
+889837636,미미루 다대,음식,FD6,936.9,128.9615361,35.05295424,부산 사하구 다대낙조2길 85,http://place.map.kakao.com/889837636,kakao_local_search
+473465844,달그락,음식,FD6,936.9,128.9615361,35.05295424,부산 사하구 다대낙조2길 85,http://place.map.kakao.com/473465844,kakao_local_search
+1645231769,몽블레,음식,FD6,937,128.9615361,35.05295514,부산 사하구 다대낙조2길 85,http://place.map.kakao.com/1645231769,kakao_local_search
+16430064,소문난돼지국밥,음식,FD6,937.3,128.9710895,35.05446925,부산 사하구 다대동로 7,http://place.map.kakao.com/16430064,kakao_local_search
+1588343652,레스피로,음식,FD6,937.5,128.9615273,35.05295528,부산 사하구 다대낙조2길 85,http://place.map.kakao.com/1588343652,kakao_local_search
+24875544,도야족발 다대점,음식,FD6,937.7,128.9683751,35.05484741,부산 사하구 윤공단로 20,http://place.map.kakao.com/24875544,kakao_local_search
+218562371,윤스다락방,음식,FD6,938.2,128.9692977,35.05479305,부산 사하구 윤공단로 12,http://place.map.kakao.com/218562371,kakao_local_search
+1086946036,오빠불닭발 본점,음식,FD6,939.1,128.9690311,35.05482532,부산 사하구 윤공단로 14,http://place.map.kakao.com/1086946036,kakao_local_search
+232904445,나이스파크 다이소 부산다대점 주차장,주차,PK6,940.3,128.9701273,35.05470027,부산 사하구 윤공단로 4,http://place.map.kakao.com/232904445,kakao_local_search
+21239790,향촌호프,음식,FD6,940.7,128.9693048,35.05481546,부산 사하구 윤공단로 12,http://place.map.kakao.com/21239790,kakao_local_search
+483692857,다대포한잔,음식,FD6,940.8,128.9693059,35.05481635,부산 사하구 윤공단로 12,http://place.map.kakao.com/483692857,kakao_local_search
+338884547,까치생숯불구이,음식,FD6,941.2,128.9709465,35.05454096,부산 사하구 다대동로 7-1,http://place.map.kakao.com/338884547,kakao_local_search
+16755081,만리장성,음식,FD6,943.8,128.9681015,35.05490709,부산 사하구 윤공단로22번길 1,http://place.map.kakao.com/16755081,kakao_local_search
+631201074,노상공영주차장,주차,PK6,945.2,128.9682617,35.05491801,부산 사하구 다대동 963,http://place.map.kakao.com/631201074,kakao_local_search
+20586066,다대롯데캐슬몰운대 4단지아파트 지하주차장,주차,PK6,947.3,128.9627965,35.05378187,부산 사하구 다대낙조2길 100,http://place.map.kakao.com/20586066,kakao_local_search
+839432861,하니포차,음식,FD6,950,128.9689853,35.05492789,부산 사하구 윤공단로14번길 1,http://place.map.kakao.com/839432861,kakao_local_search
+496096828,육일식당,음식,FD6,950.5,128.9725128,35.0541406,부산 사하구 다대동로8번길 14,http://place.map.kakao.com/496096828,kakao_local_search
+1340962738,대양식당,음식,FD6,951.5,128.9755271,35.05238467,부산 사하구 다대로605번길 46,http://place.map.kakao.com/1340962738,kakao_local_search
+2098397406,나이스파크 롯데슈퍼다대점,주차,PK6,955.8,128.9702038,35.0548297,부산 사하구 윤공단로 4,http://place.map.kakao.com/2098397406,kakao_local_search
+444982806,아미산전망대 주차장,주차,PK6,959.4,128.9610567,35.0528872,부산 사하구 다대낙조2길 77,http://place.map.kakao.com/444982806,kakao_local_search
+1984572979,나이스파크 미광주차장,주차,PK6,960.3,128.9696807,35.05494994,부산 사하구 다대동 651,http://place.map.kakao.com/1984572979,kakao_local_search
+21239856,강남족발,음식,FD6,961.1,128.9690129,35.05502568,부산 사하구 윤공단로14번길 3,http://place.map.kakao.com/21239856,kakao_local_search
+1819396219,기영이숯불두마리치킨 부산다대점,음식,FD6,965.5,128.9679012,35.0551014,부산 사하구 윤공단로 30,http://place.map.kakao.com/1819396219,kakao_local_search
+756508469,아미산전망대 카페드림,카페,CE7,968.3,128.960748,35.05276422,부산 사하구 다대낙조2길 77,http://place.map.kakao.com/756508469,kakao_local_search
+248818175,충남식당,음식,FD6,973.3,128.9748176,35.05318477,부산 사하구 다대로605번길 35,http://place.map.kakao.com/248818175,kakao_local_search
+9824112,부산면옥 다대본점,음식,FD6,982.3,128.969012,35.05521674,부산 사하구 윤공단로14번길 7,http://place.map.kakao.com/9824112,kakao_local_search
+9582941,한양족발,음식,FD6,982.9,128.9689815,35.05522445,부산 사하구 윤공단로14번길 7,http://place.map.kakao.com/9582941,kakao_local_search
+11000088,88활어횟집,음식,FD6,983.4,128.971261,35.05485938,부산 사하구 다대동로 13,http://place.map.kakao.com/11000088,kakao_local_search
+1967955721,신포아구찜,음식,FD6,985.7,128.9692096,35.05523156,부산 사하구 윤공단로14번길 10,http://place.map.kakao.com/1967955721,kakao_local_search
+998368331,안동역포차,음식,FD6,988.5,128.9678963,35.05530875,부산 사하구 윤공단로 32,http://place.map.kakao.com/998368331,kakao_local_search
+1603910707,국제통닭 다대점,음식,FD6,994,128.968974,35.0553255,부산 사하구 윤공단로14번길 9,http://place.map.kakao.com/1603910707,kakao_local_search
+20586067,다대롯데캐슬몰운대 3단지아파트 지하주차장,주차,PK6,996.7,128.9616638,35.05371008,부산 사하구 다대낙조2길 100,http://place.map.kakao.com/20586067,kakao_local_search

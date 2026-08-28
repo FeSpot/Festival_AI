@@ -37,6 +37,7 @@ def test_predict_smoke_with_trained_festival_demo_input():
                 "distance_m": 300,
                 "map_x": 128.965,
                 "map_y": 35.048,
+                "place_url": "https://place.map.kakao.com/1",
             }
         ]
     )
@@ -47,10 +48,12 @@ def test_predict_smoke_with_trained_festival_demo_input():
     assert len(result["predictions"]) == 1
     score = result["predictions"][0]["festival_congestion"]["score"]
     assert 0 <= score <= 100
-    assert result["festival_location"] == {
-        "longitude": 128.9666,
-        "latitude": 35.0475,
-    }
+    assert result["arrival_recommendations"][0]["recommended_arrival_time"] == "19:00"
+    category_result = result["predictions"][0][
+        "nearby_1km_category_congestion"
+    ]
+    assert set(category_result) == {"restaurants", "cafes", "parking_lots"}
     nearby_result = result["predictions"][0]["nearby_1km_congestion"][0]
     assert nearby_result["longitude"] == 128.965
     assert nearby_result["latitude"] == 35.048
+    assert nearby_result["place_url"] == "https://place.map.kakao.com/1"

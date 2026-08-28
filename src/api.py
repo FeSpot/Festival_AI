@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pandas as pd
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 try:
@@ -57,6 +57,24 @@ class NearbyPlace(BaseModel):
         description="장소 위도",
         json_schema_extra={"example": 35.1631},
     )
+    place_url: str | None = Field(
+        default=None,
+        description="최신 장소 정보를 확인할 수 있는 지도 상세 링크",
+        json_schema_extra={"example": "https://place.map.kakao.com/1"},
+    )
+    recommendation_eligible: bool = Field(
+        default=False,
+        description=(
+            "주차장일 때 축제 일반 관람객 이용이 검증됐는지 여부입니다. "
+            "검증되지 않은 주차장은 1km 혼잡도에서 제외됩니다."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def require_coordinate_pair(self) -> "NearbyPlace":
+        if (self.map_x is None) != (self.map_y is None):
+            raise ValueError("map_x와 map_y는 함께 입력해야 합니다.")
+        return self
 
 
 class HourlyWeather(BaseModel):
@@ -199,6 +217,75 @@ class AutoPredictionRequest(BaseModel):
         return value
 
 
+class TimePredictionRequest(BaseModel):
+    festival_id: str = Field(json_schema_extra={"example": "busan_sea_festival"})
+    date: str = Field(json_schema_extra={"example": "2026-08-07"})
+    time: str = Field(
+        description="시간 단위 예측이므로 분은 00만 허용합니다.",
+        json_schema_extra={"example": "19:00"},
+    )
+    force_refresh: bool = Field(
+        default=False,
+        description="최신 외부 데이터를 다시 조회할지 여부입니다.",
+    )
+
+    @field_validator("festival_id")
+    @classmethod
+    def validate_festival_id(cls, value: str) -> str:
+        if value not in SUPPORTED_FESTIVALS:
+            supported_ids = ", ".join(SUPPORTED_FESTIVALS)
+            raise ValueError(
+                f"지원하지 않는 festival_id입니다: {value}. 지원 ID: {supported_ids}"
+            )
+        return value
+
+    @field_validator("date")
+    @classmethod
+    def validate_date(cls, value: str) -> str:
+        return parse_festival_date(value, "date").strftime("%Y-%m-%d")
+
+    @field_validator("time")
+    @classmethod
+    def validate_time(cls, value: str) -> str:
+        parts = value.strip().split(":")
+        if (
+            len(parts) != 2
+            or not parts[0].isdigit()
+            or not parts[1].isdigit()
+        ):
+            raise ValueError("time은 HH:00 형식이어야 합니다.")
+        hour, minute = int(parts[0]), int(parts[1])
+        if not 0 <= hour <= 23 or minute != 0:
+            raise ValueError("time은 00:00~23:00 범위의 정각이어야 합니다.")
+        return f"{hour:02d}:00"
+
+
+class DatePredictionRequest(BaseModel):
+    festival_name: str = Field(json_schema_extra={"example": "부산바다축제"})
+    date: str = Field(json_schema_extra={"example": "2026-08-07"})
+    force_refresh: bool = Field(
+        default=False,
+        description="최신 외부 데이터를 다시 조회할지 여부입니다.",
+    )
+
+    @field_validator("festival_name")
+    @classmethod
+    def validate_festival_name(cls, value: str) -> str:
+        normalized = value.strip()
+        if normalized not in SUPPORTED_FESTIVALS.values():
+            supported_names = ", ".join(SUPPORTED_FESTIVALS.values())
+            raise ValueError(
+                f"지원하지 않는 축제 이름입니다: {normalized}. "
+                f"지원 축제: {supported_names}"
+            )
+        return normalized
+
+    @field_validator("date")
+    @classmethod
+    def validate_date(cls, value: str) -> str:
+        return parse_festival_date(value, "date").strftime("%Y-%m-%d")
+
+
 @app.get("/")
 def root() -> dict:
     return {"message": "Festival Congestion AI 서버가 실행 중입니다."}
@@ -227,6 +314,157 @@ def predict_auto(request: AutoPredictionRequest) -> dict:
         request.festival_id,
         force_refresh=request.force_refresh,
     )
-    result = predict_festival_and_nearby(festival, nearby_places)
+    result = predict_festival_and_nearby(
+        festival,
+        nearby_places,
+        max_nearby_places=None,
+    )
     result["data_metadata"] = metadata
+    return result
+
+
+@app.post("/predict/time")
+def predict_at_time(request: TimePredictionRequest) -> dict:
+    festival, nearby_places, metadata = build_live_prediction_input(
+        request.festival_id,
+        force_refresh=request.force_refresh,
+    )
+    festival = normalize_festival_period(festival)
+
+    requested_date = parse_festival_date(request.date, "date")
+    period_start = parse_festival_date(festival["start_date"], "start_date")
+    period_end = parse_festival_date(festival["end_date"], "end_date")
+    if not period_start.date() <= requested_date.date() <= period_end.date():
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"요청 날짜가 축제 기간을 벗어났습니다: "
+                f"{festival['start_date']} ~ {festival['end_date']}"
+            ),
+        )
+
+    requested_hour = int(request.time[:2])
+    start_hour = int(festival.get("start_hour", 8))
+    end_hour = int(festival.get("end_hour", 24))
+    if not start_hour <= requested_hour < end_hour:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"요청 시간이 예측 가능 시간대를 벗어났습니다: "
+                f"{start_hour:02d}:00 ~ {end_hour:02d}:00"
+            ),
+        )
+
+    prediction = predict_festival_and_nearby(
+        festival,
+        nearby_places,
+        include_all_nearby=True,
+        target_date=request.date,
+        target_hour=requested_hour,
+        max_nearby_places=None,
+    )
+    requested_slot = next(
+        (
+            slot
+            for slot in prediction["predictions"]
+            if slot["date"] == request.date
+            and slot["time"].startswith(request.time)
+        ),
+        None,
+    )
+    if requested_slot is None:
+        raise HTTPException(
+            status_code=400,
+            detail="요청한 날짜와 시간대의 예측 결과를 생성할 수 없습니다.",
+        )
+
+    result = {
+        "festival_id": request.festival_id,
+        "festival_name": prediction["festival_name"],
+        "date": request.date,
+        "time": request.time,
+        "time_range": requested_slot["time"],
+        "festival_congestion": requested_slot["festival_congestion"],
+        "nearby_1km_summary": requested_slot["nearby_1km_summary"],
+        "nearby_1km_congestion": requested_slot["nearby_1km_congestion"],
+        "nearby_1km_category_congestion": (
+            requested_slot["nearby_1km_category_congestion"]
+        ),
+        "data_metadata": metadata,
+    }
+    return result
+
+
+@app.post("/predict/date")
+def predict_at_date(request: DatePredictionRequest) -> dict:
+    festival_id = next(
+        festival_id
+        for festival_id, festival_name in SUPPORTED_FESTIVALS.items()
+        if festival_name == request.festival_name
+    )
+    festival, nearby_places, metadata = build_live_prediction_input(
+        festival_id,
+        force_refresh=request.force_refresh,
+    )
+    festival = normalize_festival_period(festival)
+
+    requested_date = parse_festival_date(request.date, "date")
+    period_start = parse_festival_date(festival["start_date"], "start_date")
+    period_end = parse_festival_date(festival["end_date"], "end_date")
+    if not period_start.date() <= requested_date.date() <= period_end.date():
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"요청 날짜가 축제 기간을 벗어났습니다: "
+                f"{festival['start_date']} ~ {festival['end_date']}"
+            ),
+        )
+
+    prediction = predict_festival_and_nearby(
+        festival,
+        nearby_places,
+        target_date=request.date,
+        max_nearby_places=None,
+    )
+    recommendation = next(
+        (
+            item
+            for item in prediction["arrival_recommendations"]
+            if item["date"] == request.date
+        ),
+        None,
+    )
+    hourly_slots = [
+        slot
+        for slot in prediction["predictions"]
+        if slot["date"] == request.date
+    ]
+    if recommendation is None or not hourly_slots:
+        raise HTTPException(
+            status_code=400,
+            detail="요청한 날짜의 추천 시간과 혼잡도를 생성할 수 없습니다.",
+        )
+
+    hourly_congestion = [
+        {
+            "time": slot["time"],
+            "festival_congestion": slot["festival_congestion"],
+        }
+        for slot in hourly_slots
+    ]
+
+    result = {
+        "festival_id": festival_id,
+        "festival_name": prediction["festival_name"],
+        "date": request.date,
+        "recommended_arrival": {
+            "time": recommendation["recommended_arrival_time"],
+            "time_range": recommendation["recommended_arrival_window"],
+            "main_event_time": recommendation["main_event_time"],
+            "expected_congestion": recommendation["expected_congestion"],
+            "reason": recommendation["reason"],
+        },
+        "hourly_congestion": hourly_congestion,
+        "data_metadata": metadata,
+    }
     return result

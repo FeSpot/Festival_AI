@@ -257,32 +257,67 @@ def get_location_based_places(
     num_of_rows: int = 100,
 ) -> pd.DataFrame:
     """축제장 주변 반경 내 관광정보를 가져옵니다."""
-    params: dict[str, Any] = {
-        "numOfRows": num_of_rows,
-        "pageNo": 1,
-        "arrange": "E",
-        "mapX": map_x,
-        "mapY": map_y,
-        "radius": radius,
-    }
-    if content_type_id is not None:
-        params["contentTypeId"] = content_type_id
+    if num_of_rows < 1:
+        raise ValueError("num_of_rows는 1 이상이어야 합니다.")
 
-    data = request_tourapi("locationBasedList2", params)
     rows = []
-    for item in _extract_items(data):
-        rows.append(
-            {
-                "content_id": item.get("contentid"),
-                "place_name": item.get("title"),
-                "category": item.get("contenttypeid"),
-                "addr": item.get("addr1"),
-                "map_x": item.get("mapx"),
-                "map_y": item.get("mapy"),
-                "distance_m": item.get("dist"),
-                "first_image": item.get("firstimage"),
-            }
-        )
+    seen_content_ids: set[str] = set()
+    page_no = 1
+    while True:
+        params: dict[str, Any] = {
+            "numOfRows": num_of_rows,
+            "pageNo": page_no,
+            "arrange": "E",
+            "mapX": map_x,
+            "mapY": map_y,
+            "radius": radius,
+        }
+        if content_type_id is not None:
+            params["contentTypeId"] = content_type_id
+
+        data = request_tourapi("locationBasedList2", params)
+        items = _extract_items(data)
+        added_count = 0
+        for item in items:
+            content_id = str(item.get("contentid") or "").strip()
+            if content_id and content_id in seen_content_ids:
+                continue
+            if content_id:
+                seen_content_ids.add(content_id)
+            rows.append(
+                {
+                    "content_id": item.get("contentid"),
+                    "place_name": item.get("title"),
+                    "category": item.get("contenttypeid"),
+                    "addr": item.get("addr1"),
+                    "map_x": item.get("mapx"),
+                    "map_y": item.get("mapy"),
+                    "distance_m": item.get("dist"),
+                    "first_image": item.get("firstimage"),
+                }
+            )
+            added_count += 1
+
+        body = data.get("response", {}).get("body", {})
+        total_count = body.get("totalCount") if isinstance(body, dict) else None
+        try:
+            total_count = int(total_count)
+        except (TypeError, ValueError):
+            total_count = None
+
+        if (
+            not items
+            or (
+                total_count is not None
+                and page_no * num_of_rows >= total_count
+            )
+            or (
+                total_count is None
+                and (len(items) < num_of_rows or added_count == 0)
+            )
+        ):
+            break
+        page_no += 1
     return pd.DataFrame(rows)
 
 

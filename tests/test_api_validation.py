@@ -88,6 +88,28 @@ def test_prediction_request_rejects_place_outside_one_kilometer():
         PredictionRequest(**payload)
 
 
+@pytest.mark.parametrize(
+    "coordinate",
+    [
+        {"map_x": 128.9681},
+        {"map_y": 35.0465},
+    ],
+)
+def test_prediction_request_requires_nearby_coordinate_pair(coordinate):
+    payload = dict(BASE_REQUEST)
+    payload["nearby_places"] = [
+        {
+            "place_name": "좌표가 불완전한 장소",
+            "category": "교통",
+            "distance_m": 10,
+            **coordinate,
+        }
+    ]
+
+    with pytest.raises(ValidationError, match="함께 입력"):
+        PredictionRequest(**payload)
+
+
 def test_prediction_request_rejects_period_longer_than_limit():
     payload = dict(BASE_REQUEST)
     payload["eventenddate"] = "20250815"
@@ -100,7 +122,7 @@ def test_prediction_request_rejects_too_many_nearby_places():
     payload = dict(BASE_REQUEST)
     payload["nearby_places"] = [
         {"place_name": f"장소 {index}", "category": "기타", "distance_m": index}
-        for index in range(101)
+        for index in range(1001)
     ]
 
     with pytest.raises(ValidationError):

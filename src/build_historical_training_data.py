@@ -1,4 +1,4 @@
-"""Build historical festival congestion training data from public CSV files.
+"""Build historical festival congestion training data from public files.
 
 Sources:
     data.go.kr - Busan Transportation Corporation hourly boarding/alighting data
@@ -13,11 +13,17 @@ Optional local mobility sources:
 The public sources are mobility proxies, not direct festival gate counts. The
 script combines every available channel and records which channels contributed
 to each score. Missing channels are never replaced with invented values.
+
+Food and cafe labels use Busan's official administrative-dong monthly/hourly
+card-use and visiting-population averages. They are area-demand proxies, not
+store occupancy observations. One row is created per festival/month/hour and
+category; the same area value is never copied once per nearby venue.
 """
 
 from __future__ import annotations
 
 import json
+import hashlib
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -29,6 +35,10 @@ import requests
 
 try:
     from .config import (
+        AREA_PROXY_UNSUPPORTED_NUMERIC_FEATURES,
+        CACHE_DIR,
+        FOOD_CAFE_MODEL_CATEGORY,
+        MAX_NEARBY_DISTANCE_M,
         PROCESSED_DIR,
         PUBLIC_DATA_SERVICE_KEY,
         RAW_DIR,
@@ -36,6 +46,10 @@ try:
     )
 except ImportError:
     from config import (
+        AREA_PROXY_UNSUPPORTED_NUMERIC_FEATURES,
+        CACHE_DIR,
+        FOOD_CAFE_MODEL_CATEGORY,
+        MAX_NEARBY_DISTANCE_M,
         PROCESSED_DIR,
         PUBLIC_DATA_SERVICE_KEY,
         RAW_DIR,
@@ -58,9 +72,28 @@ RAW_TRANSIT_DIR = RAW_DIR / "transit_ridership"
 RAW_WEATHER_DIR = RAW_DIR / "weather_asos"
 RAW_MOBILITY_DIR = RAW_DIR / "mobility"
 RAW_VISITOR_COUNT_PATH = RAW_DIR / "visitor_counts" / "festival_attendance.csv"
+AREA_ACTIVITY_CACHE_DIR = CACHE_DIR
 OUTPUT_PATH = PROCESSED_DIR / "historical_training_data.csv"
 METADATA_PATH = PROCESSED_DIR / "historical_training_metadata.csv"
 WEATHER_OUTPUT_PATH = PROCESSED_DIR / "historical_weather_data.csv"
+
+AREA_ACTIVITY_SOURCE_FILES = {
+    "card_hourly": {
+        "url": "https://data.busan.go.kr/bdip/opendata/DATA_202411250232503760",
+        "source_page": "https://www.data.go.kr/data/15147852/fileData.do",
+        "filename": "busan_card_hourly.xlsx",
+    },
+    "living_population_hourly": {
+        "url": "https://data.busan.go.kr/bdip/opendata/DATA_202411250501368840",
+        "source_page": "https://www.data.go.kr/data/15142761/fileData.do",
+        "filename": "busan_living_population_hourly.xlsx",
+    },
+    "card_industry": {
+        "url": "https://data.busan.go.kr/bdip/opendata/DATA_202411250233191510",
+        "source_page": "https://www.data.go.kr/data/15147853/fileData.do",
+        "filename": "busan_card_industry.xlsx",
+    },
+}
 
 PUBLIC_TRANSIT_FILES = {
     2022: {
@@ -115,6 +148,17 @@ TRAINING_COLUMNS = [
     "source_footfall_count",
     "mobility_sources_used",
     "mobility_source_count",
+    "label_type",
+    "label_scope",
+    "source_observation_period",
+    "source_venue",
+    "source_area_name",
+    "source_area_card_count",
+    "source_area_visit_population",
+    "source_food_service_card_count",
+    "label_source",
+    "reference_source",
+    "label_calibration",
     "congestion_score",
 ]
 
@@ -129,6 +173,12 @@ MOBILITY_WEIGHTS = {
     "road": 0.15,
     "footfall": 0.20,
 }
+MOBILITY_SOURCE_PAGES = {
+    "metro": SOURCE_PAGE_URL,
+    "bus": "https://www.data.go.kr/data/15123610/fileData.do",
+    "road": "https://www.busan.go.kr/depart/trafficcensus0101/1671093",
+    "footfall": "https://www.data.go.kr/data/1219435/linkedData.do",
+}
 MOBILITY_REQUIRED_COLUMNS = {"festival_id", "date", "hour", "count"}
 VISITOR_COUNT_REQUIRED_COLUMNS = {
     "festival_id",
@@ -136,6 +186,21 @@ VISITOR_COUNT_REQUIRED_COLUMNS = {
     "visitor_count",
     "count_scope",
     "source_page",
+}
+
+AREA_PROXY_WEIGHTS = {
+    "area_card": 0.50,
+    "area_visit_population": 0.50,
+}
+AREA_PROXY_CALIBRATION_YEARS = (2023, 2024)
+AREA_PROXY_CALIBRATION_QUANTILES = (0.05, 0.95)
+VENUE_ADMIN_DONGS = {
+    "다대포해수욕장": "사하구 다대1동",
+    "해운대해수욕장": "해운대구 우1동",
+    "광안리해수욕장": "수영구 광안2동",
+    "삼락생태공원": "사상구 삼락동",
+    "영화의전당": "해운대구 우2동",
+    "센텀시티권 상영관": "해운대구 우2동",
 }
 
 
@@ -388,6 +453,566 @@ def download_public_csvs() -> dict[int, Path]:
         print(f"saved raw csv: {path} ({path.stat().st_size:,} bytes)")
 
     return paths
+
+
+def download_area_activity_files() -> dict[str, Path]:
+    """Download Busan's official area-activity XLSX files into the cache."""
+    AREA_ACTIVITY_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    paths: dict[str, Path] = {}
+
+    for source_name, info in AREA_ACTIVITY_SOURCE_FILES.items():
+        path = AREA_ACTIVITY_CACHE_DIR / info["filename"]
+        paths[source_name] = path
+        if path.exists() and path.stat().st_size > 0:
+            print(f"skip existing area activity file: {path}")
+            continue
+
+        print(f"download area activity source: {info['source_page']}")
+        response = requests.get(
+            info["url"],
+            headers={"User-Agent": "festival-congestion-ai/1.0"},
+            timeout=180,
+        )
+        response.raise_for_status()
+        content = response.content
+        if not content.startswith(b"PK"):
+            raise RuntimeError(
+                f"Expected XLSX but received another format from "
+                f"{info['source_page']}"
+            )
+        path.write_bytes(content)
+        print(f"saved area activity file: {path} ({path.stat().st_size:,} bytes)")
+
+    return paths
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as file:
+        for chunk in iter(lambda: file.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _validate_area_source_columns(
+    df: pd.DataFrame,
+    required: set[str],
+    source_name: str,
+) -> None:
+    missing = sorted(required.difference(df.columns))
+    if missing:
+        raise ValueError(f"{source_name} is missing columns: {missing}")
+
+
+def normalize_hourly_area_source(
+    df: pd.DataFrame,
+    *,
+    count_column: str,
+    source_name: str,
+) -> pd.DataFrame:
+    """Normalize one administrative-dong/month/hour observation source."""
+    required = {"기준년월", "행정동명", "시간대", count_column}
+    _validate_area_source_columns(df, required, source_name)
+
+    result = df[list(required)].copy()
+    result["source_observation_period"] = pd.to_numeric(
+        result["기준년월"],
+        errors="coerce",
+    )
+    result["source_area_name"] = (
+        result["행정동명"].fillna("").astype(str).str.strip()
+    )
+    # The official file contains a small number of administrative codes whose
+    # dong name is blank. They cannot be mapped spatially, so exclude them
+    # instead of inventing a name.
+    result = result[result["source_area_name"] != ""].copy()
+    result["hour"] = pd.to_numeric(
+        result["시간대"].astype(str).str.extract(r"^(\d{1,2})시$")[0],
+        errors="coerce",
+    )
+    result["count"] = pd.to_numeric(result[count_column], errors="coerce")
+
+    period = result["source_observation_period"]
+    period_month = period.mod(100)
+    invalid = (
+        period.isna()
+        | ~period.between(200001, 210012)
+        | ~period_month.between(1, 12)
+        | result["hour"].isna()
+        | ~result["hour"].between(0, 23)
+        | result["count"].isna()
+        | (result["count"] < 0)
+    )
+    if invalid.any():
+        bad_rows = (result.index[invalid] + 2).tolist()[:10]
+        raise ValueError(f"{source_name} has invalid rows: {bad_rows}")
+
+    result["source_observation_period"] = period.astype(int)
+    result["hour"] = result["hour"].astype(int)
+    return (
+        result.groupby(
+            ["source_observation_period", "source_area_name", "hour"],
+            as_index=False,
+        )["count"]
+        .sum()
+        .sort_values(
+            ["source_observation_period", "source_area_name", "hour"]
+        )
+        .reset_index(drop=True)
+    )
+
+
+def normalize_industry_area_source(
+    df: pd.DataFrame,
+    *,
+    source_name: str,
+) -> pd.DataFrame:
+    """Normalize administrative-dong/month/industry card-use observations."""
+    required = {
+        "기준년월",
+        "행정동명",
+        "업종대분류",
+        "평균이용건수",
+    }
+    _validate_area_source_columns(df, required, source_name)
+
+    result = df[list(required)].copy()
+    result["source_observation_period"] = pd.to_numeric(
+        result["기준년월"],
+        errors="coerce",
+    )
+    result["source_area_name"] = (
+        result["행정동명"].fillna("").astype(str).str.strip()
+    )
+    result["industry"] = (
+        result["업종대분류"].fillna("").astype(str).str.strip()
+    )
+    result = result[result["source_area_name"] != ""].copy()
+    result["count"] = pd.to_numeric(
+        result["평균이용건수"],
+        errors="coerce",
+    )
+    period = result["source_observation_period"]
+    period_month = period.mod(100)
+    invalid = (
+        period.isna()
+        | ~period.between(200001, 210012)
+        | ~period_month.between(1, 12)
+        | (result["industry"] == "")
+        | result["count"].isna()
+        | (result["count"] < 0)
+    )
+    if invalid.any():
+        bad_rows = (result.index[invalid] + 2).tolist()[:10]
+        raise ValueError(f"{source_name} has invalid rows: {bad_rows}")
+
+    result["source_observation_period"] = period.astype(int)
+    return (
+        result.groupby(
+            ["source_observation_period", "source_area_name", "industry"],
+            as_index=False,
+        )["count"]
+        .sum()
+        .sort_values(
+            ["source_observation_period", "source_area_name", "industry"]
+        )
+        .reset_index(drop=True)
+    )
+
+
+def load_area_activity_sources(
+    paths: dict[str, Path],
+) -> dict[str, pd.DataFrame]:
+    """Load and validate the three official Busan area-proxy files."""
+    return {
+        "card_hourly": normalize_hourly_area_source(
+            pd.read_excel(paths["card_hourly"]),
+            count_column="평균이용건수",
+            source_name="card_hourly",
+        ),
+        "living_population_hourly": normalize_hourly_area_source(
+            pd.read_excel(paths["living_population_hourly"]),
+            count_column="평균방문인구수",
+            source_name="living_population_hourly",
+        ),
+        "card_industry": normalize_industry_area_source(
+            pd.read_excel(paths["card_industry"]),
+            source_name="card_industry",
+        ),
+    }
+
+
+def event_months(start: date, end: date) -> list[int]:
+    """Return each YYYYMM touched by an event period."""
+    months: list[int] = []
+    current = date(start.year, start.month, 1)
+    final = date(end.year, end.month, 1)
+    while current <= final:
+        months.append(current.year * 100 + current.month)
+        current = (
+            date(current.year + 1, 1, 1)
+            if current.month == 12
+            else date(current.year, current.month + 1, 1)
+        )
+    return months
+
+
+def admin_dongs_for_period(period: FestivalPeriod) -> tuple[str, ...]:
+    """Map each official venue name to its administrative dong."""
+    venue_names = [name.strip() for name in period.venue.split("|") if name.strip()]
+    missing = [name for name in venue_names if name not in VENUE_ADMIN_DONGS]
+    if missing:
+        raise ValueError(
+            "Missing administrative-dong mapping for venue(s): "
+            + ", ".join(missing)
+        )
+    return tuple(dict.fromkeys(VENUE_ADMIN_DONGS[name] for name in venue_names))
+
+
+def _area_hourly_for_period(
+    *,
+    card_hourly: pd.DataFrame,
+    living_hourly: pd.DataFrame,
+    area_names: tuple[str, ...],
+    observation_period: int,
+    festival_id: str,
+) -> tuple[pd.DataFrame, int]:
+    card = card_hourly[
+        (card_hourly["source_observation_period"] == observation_period)
+        & card_hourly["source_area_name"].isin(area_names)
+        & card_hourly["hour"].isin(HOURS)
+    ]
+    living = living_hourly[
+        (living_hourly["source_observation_period"] == observation_period)
+        & living_hourly["source_area_name"].isin(area_names)
+        & living_hourly["hour"].isin(HOURS)
+    ]
+    expected_source_rows = len(area_names) * len(HOURS)
+    if len(card) != expected_source_rows or len(living) != expected_source_rows:
+        raise ValueError(
+            "Incomplete area activity observations for "
+            f"{festival_id} {observation_period}: "
+            f"card={len(card)}, living={len(living)}, "
+            f"expected={expected_source_rows}"
+        )
+
+    # A multi-venue festival should not look busier merely because more
+    # administrative dongs were listed. Use the mean activity per dong.
+    area_hourly = (
+        card.groupby("hour", as_index=False)["count"]
+        .mean()
+        .rename(columns={"count": "source_area_card_count"})
+        .merge(
+            living.groupby("hour", as_index=False)["count"]
+            .mean()
+            .rename(
+                columns={
+                    "count": "source_area_visit_population",
+                }
+            ),
+            on="hour",
+            how="inner",
+            validate="one_to_one",
+        )
+    )
+    return area_hourly, len(card) + len(living)
+
+
+def _area_proxy_calibration(
+    observations: pd.DataFrame,
+) -> dict[str, tuple[float, float]]:
+    calibration_rows = observations[
+        observations["source_year"].isin(AREA_PROXY_CALIBRATION_YEARS)
+    ]
+    if calibration_rows.empty:
+        raise ValueError(
+            "Area proxy calibration requires observations from "
+            f"{AREA_PROXY_CALIBRATION_YEARS}."
+        )
+
+    low_quantile, high_quantile = AREA_PROXY_CALIBRATION_QUANTILES
+    calibration: dict[str, tuple[float, float]] = {}
+    for column in (
+        "source_area_card_count",
+        "source_area_visit_population",
+    ):
+        values = pd.to_numeric(calibration_rows[column], errors="coerce").dropna()
+        low = float(values.quantile(low_quantile))
+        high = float(values.quantile(high_quantile))
+        if high <= low:
+            raise ValueError(
+                f"Area proxy calibration range is invalid for {column}."
+            )
+        calibration[column] = (low, high)
+    return calibration
+
+
+def _normalized_area_proxy_score(
+    area_hourly: pd.DataFrame,
+    calibration: dict[str, tuple[float, float]],
+) -> pd.Series:
+    weighted_sum = pd.Series(0.0, index=area_hourly.index)
+    available_weight = pd.Series(0.0, index=area_hourly.index)
+
+    for source_column, weight in (
+        ("source_area_card_count", AREA_PROXY_WEIGHTS["area_card"]),
+        (
+            "source_area_visit_population",
+            AREA_PROXY_WEIGHTS["area_visit_population"],
+        ),
+    ):
+        values = pd.to_numeric(area_hourly[source_column], errors="coerce")
+        low, high = calibration[source_column]
+        normalized = ((values - low) / (high - low)).clip(0, 1)
+        available = normalized.notna()
+        weighted_sum += normalized.fillna(0) * weight
+        available_weight += available.astype(float) * weight
+
+    normalized_score = weighted_sum / available_weight.where(available_weight > 0)
+    return (20 + normalized_score * 80).where(
+        normalized_score.notna(),
+        pd.NA,
+    ).clip(0, 100).round(1)
+
+
+def _area_proxy_calibration_label(
+    calibration: dict[str, tuple[float, float]],
+) -> str:
+    card_low, card_high = calibration["source_area_card_count"]
+    visit_low, visit_high = calibration["source_area_visit_population"]
+    calibration_years = "|".join(
+        str(year) for year in AREA_PROXY_CALIBRATION_YEARS
+    )
+    return (
+        f"years={calibration_years};"
+        f"quantiles={AREA_PROXY_CALIBRATION_QUANTILES[0]:.2f}|"
+        f"{AREA_PROXY_CALIBRATION_QUANTILES[1]:.2f};"
+        f"card={card_low:.3f}|{card_high:.3f};"
+        f"visit={visit_low:.3f}|{visit_high:.3f}"
+    )
+
+
+def build_area_proxy_training_rows(
+    sources: dict[str, pd.DataFrame],
+    *,
+    source_hashes: dict[str, str] | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Build one shared food/cafe area-demand row per month and hour.
+
+    The source is a monthly daily average, not a festival-day or store-level
+    observation. A single shared category prevents the same area label from
+    being counted twice as independent food and cafe evidence.
+    """
+    card_hourly = sources["card_hourly"]
+    living_hourly = sources["living_population_hourly"]
+    card_industry = sources["card_industry"]
+    available_periods = set(card_hourly["source_observation_period"])
+    available_periods &= set(living_hourly["source_observation_period"])
+    period_payloads: list[dict[str, object]] = []
+
+    for festival_id, config in FESTIVALS.items():
+        for year, period in FESTIVAL_PERIODS[festival_id].items():
+            start = parse_iso_date(period.start_date)
+            end = parse_iso_date(period.end_date)
+            area_names = admin_dongs_for_period(period)
+
+            for observation_period in event_months(start, end):
+                if observation_period not in available_periods:
+                    print(
+                        "area activity source unavailable: "
+                        f"{festival_id} {observation_period}"
+                    )
+                    continue
+
+                area_hourly, matched_raw_rows = _area_hourly_for_period(
+                    card_hourly=card_hourly,
+                    living_hourly=living_hourly,
+                    area_names=area_names,
+                    observation_period=observation_period,
+                    festival_id=festival_id,
+                )
+                area_hourly["festival_id"] = festival_id
+                area_hourly["source_year"] = year
+                area_hourly["source_observation_period"] = observation_period
+
+                food_service = card_industry[
+                    (
+                        card_industry["source_observation_period"]
+                        == observation_period
+                    )
+                    & card_industry["source_area_name"].isin(area_names)
+                    & (card_industry["industry"] == "음식/주점")
+                ]
+                food_service_count: float | object = (
+                    float(food_service["count"].mean())
+                    if not food_service.empty
+                    else pd.NA
+                )
+                month_start = date(
+                    observation_period // 100,
+                    observation_period % 100,
+                    1,
+                )
+                anchor_date = max(start, month_start)
+                period_payloads.append(
+                    {
+                        "festival_id": festival_id,
+                        "config": config,
+                        "period": period,
+                        "year": year,
+                        "start": start,
+                        "end": end,
+                        "anchor_date": anchor_date,
+                        "area_names": area_names,
+                        "observation_period": observation_period,
+                        "area_hourly": area_hourly,
+                        "matched_raw_rows": matched_raw_rows,
+                        "food_service_count": food_service_count,
+                    }
+                )
+
+    if not period_payloads:
+        return pd.DataFrame(), pd.DataFrame()
+
+    all_observations = pd.concat(
+        [payload["area_hourly"] for payload in period_payloads],
+        ignore_index=True,
+    )
+    calibration = _area_proxy_calibration(all_observations)
+    calibration_label = _area_proxy_calibration_label(calibration)
+    source_pages = "|".join(
+        AREA_ACTIVITY_SOURCE_FILES[name]["source_page"]
+        for name in (
+            "card_hourly",
+            "living_population_hourly",
+        )
+    )
+    reference_source = AREA_ACTIVITY_SOURCE_FILES["card_industry"][
+        "source_page"
+    ]
+    source_files = "|".join(
+        AREA_ACTIVITY_SOURCE_FILES[name]["filename"]
+        for name in (
+            "card_hourly",
+            "living_population_hourly",
+            "card_industry",
+        )
+    )
+    source_hashes = source_hashes or {}
+    source_hash_label = "|".join(
+        f"{name}={source_hashes[name]}"
+        for name in sorted(source_hashes)
+    )
+    source_coverage = "|".join(
+        (
+            f"{name}="
+            f"{int(frame['source_observation_period'].min())}-"
+            f"{int(frame['source_observation_period'].max())}"
+        )
+        for name, frame in sorted(sources.items())
+    )
+    rows: list[dict[str, object]] = []
+    metadata_rows: list[dict[str, object]] = []
+
+    for payload in period_payloads:
+        config = payload["config"]
+        area_hourly = payload["area_hourly"].copy()
+        area_hourly["congestion_score"] = _normalized_area_proxy_score(
+            area_hourly,
+            calibration,
+        )
+        if area_hourly["congestion_score"].isna().any():
+            raise ValueError(
+                "Area activity observations have no usable counts for "
+                f"{payload['festival_id']} {payload['observation_period']}"
+            )
+
+        start = payload["start"]
+        anchor_date = payload["anchor_date"]
+        source_area_name = "|".join(payload["area_names"])
+        for area_row in area_hourly.to_dict("records"):
+            row = base_row(
+                config,
+                anchor_date,
+                festival_day=1,
+                hour=int(area_row["hour"]),
+                nearby_count=0,
+                nearby_avg_distance=0,
+            )
+            row.update(
+                {
+                    "nearby_place_count": pd.NA,
+                    "nearby_avg_distance_m": pd.NA,
+                    "distance_m": pd.NA,
+                    "target_type": "nearby",
+                    "place_category": FOOD_CAFE_MODEL_CATEGORY,
+                    "place_name": f"{source_area_name} 음식·카페 지역수요",
+                    "source_ridership_count": pd.NA,
+                    "source_year": payload["year"],
+                    "source_stations": "",
+                    "source_bus_count": pd.NA,
+                    "source_road_count": pd.NA,
+                    "source_footfall_count": pd.NA,
+                    "mobility_sources_used": (
+                        "area_card|area_visit_population"
+                    ),
+                    "mobility_source_count": 2,
+                    "label_type": "area_activity_proxy",
+                    "label_scope": (
+                        "administrative_dong_monthly_hourly_baseline"
+                    ),
+                    "source_observation_period": str(
+                        payload["observation_period"]
+                    ),
+                    "source_venue": payload["period"].venue,
+                    "source_area_name": source_area_name,
+                    "source_area_card_count": area_row[
+                        "source_area_card_count"
+                    ],
+                    "source_area_visit_population": area_row[
+                        "source_area_visit_population"
+                    ],
+                    "source_food_service_card_count": payload[
+                        "food_service_count"
+                    ],
+                    "label_source": source_pages,
+                    "reference_source": reference_source,
+                    "label_calibration": calibration_label,
+                    "congestion_score": area_row["congestion_score"],
+                }
+            )
+            rows.append(row)
+
+        period = payload["period"]
+        metadata_rows.append(
+            {
+                "festival_id": payload["festival_id"],
+                "festival_name": config.festival_name,
+                "year": payload["year"],
+                "start_date": start.isoformat(),
+                "end_date": payload["end"].isoformat(),
+                "date_basis": "monthly_daily_average_event_month_anchor",
+                "venue": period.venue,
+                "data_kind": "area_activity_proxy",
+                "source_observation_period": str(
+                    payload["observation_period"]
+                ),
+                "source_area_name": source_area_name,
+                "source_page": source_pages,
+                "reference_source": reference_source,
+                "source_file": source_files,
+                "matched_raw_rows": payload["matched_raw_rows"],
+                "food_service_card_count": payload[
+                    "food_service_count"
+                ],
+                "generated_training_rows": len(area_hourly),
+                "label_calibration": calibration_label,
+                "source_sha256": source_hash_label,
+                "source_coverage": source_coverage,
+            }
+        )
+
+    return pd.DataFrame(rows), pd.DataFrame(metadata_rows)
 
 
 def has_public_data_key() -> bool:
@@ -740,7 +1365,7 @@ def add_visitor_count_metadata(
         source,
         on=["festival_id", "year"],
         how="left",
-        validate="one_to_one",
+        validate="many_to_one",
     )
     result["source_visitor_count"] = result["source_visitor_count"].astype("Int64")
     return result
@@ -952,13 +1577,53 @@ def scale_scores(df: pd.DataFrame) -> pd.DataFrame:
     return result
 
 
+def add_mobility_label_provenance(df: pd.DataFrame) -> pd.DataFrame:
+    """Describe generated transit/mobility scores without calling them observed."""
+    result = df.copy()
+    result["label_type"] = "mobility_proxy"
+    result["label_scope"] = result["target_type"].map(
+        {
+            "festival": "festival_area_hourly_mobility_proxy",
+            "nearby": "station_hourly_ridership_proxy",
+        }
+    ).fillna("hourly_mobility_proxy")
+    result["source_observation_period"] = result["date"].astype(str)
+    result["source_area_name"] = ""
+    result["source_area_card_count"] = pd.NA
+    result["source_area_visit_population"] = pd.NA
+    result["source_food_service_card_count"] = pd.NA
+    result["label_source"] = result["mobility_sources_used"].map(
+        lambda value: "|".join(
+            MOBILITY_SOURCE_PAGES[source]
+            for source in str(value).split("|")
+            if source in MOBILITY_SOURCE_PAGES
+        )
+    )
+    result["reference_source"] = ""
+    result["label_calibration"] = ""
+    return result
+
+
+def clear_unobserved_area_proxy_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Keep monthly area labels independent of invented day/weather values."""
+    result = df.copy()
+    proxy_rows = result["label_type"].eq("area_activity_proxy")
+    for column in AREA_PROXY_UNSUPPORTED_NUMERIC_FEATURES:
+        result.loc[proxy_rows, column] = pd.NA
+    return result
+
+
 def build_training_rows(ridership_by_year: dict[int, pd.DataFrame]) -> tuple[pd.DataFrame, pd.DataFrame]:
     rows: list[dict[str, object]] = []
     metadata_rows: list[dict[str, object]] = []
 
     for festival_id, config in FESTIVALS.items():
         for year, period in FESTIVAL_PERIODS[festival_id].items():
-            stations = period.stations or config.stations
+            stations = tuple(
+                station
+                for station in (period.stations or config.stations)
+                if station.distance_m <= MAX_NEARBY_DISTANCE_M
+            )
             nearby_count = len(stations)
             nearby_avg_distance = sum(s.distance_m for s in stations) / nearby_count
             start = parse_iso_date(period.start_date)
@@ -1006,6 +1671,7 @@ def build_training_rows(ridership_by_year: dict[int, pd.DataFrame]) -> tuple[pd.
                             "place_name": "",
                             "source_ridership_count": sum(station_counts.values()),
                             "source_year": year,
+                            "source_venue": period.venue,
                             "source_stations": "|".join(
                                 station.station_name for station in stations
                             ),
@@ -1032,6 +1698,7 @@ def build_training_rows(ridership_by_year: dict[int, pd.DataFrame]) -> tuple[pd.
                                     station.station_name
                                 ],
                                 "source_year": year,
+                                "source_venue": period.venue,
                                 "source_stations": station.station_name,
                             }
                         )
@@ -1067,20 +1734,57 @@ def build_training_rows(ridership_by_year: dict[int, pd.DataFrame]) -> tuple[pd.
 
 def main() -> None:
     raw_paths = download_public_csvs()
+    area_activity_paths = download_area_activity_files()
     weather_df = download_weather_data()
     ridership_by_year = {
         year: normalize_ridership(read_public_csv(path), path)
         for year, path in raw_paths.items()
     }
+    area_activity_sources = load_area_activity_sources(area_activity_paths)
 
-    training_df, metadata_df = build_training_rows(ridership_by_year)
+    mobility_df, mobility_metadata = build_training_rows(ridership_by_year)
+    mobility_sources = load_optional_mobility_sources()
+    mobility_df = apply_mobility_sources(mobility_df, mobility_sources)
+    mobility_df = add_mobility_label_provenance(scale_scores(mobility_df))
+
+    area_proxy_df, area_metadata = build_area_proxy_training_rows(
+        area_activity_sources,
+        source_hashes={
+            name: file_sha256(path)
+            for name, path in area_activity_paths.items()
+        },
+    )
+    area_proxy_df = area_proxy_df.rename(
+        columns={"source_ridership_count": "source_metro_count"}
+    )
+    mobility_metadata["data_kind"] = "mobility_proxy"
+    training_df = pd.concat(
+        [mobility_df, area_proxy_df],
+        ignore_index=True,
+        sort=False,
+    )
+    training_df = training_df.sort_values(
+        [
+            "festival_id",
+            "source_year",
+            "date",
+            "hour",
+            "target_type",
+            "place_category",
+        ],
+        kind="stable",
+    ).reset_index(drop=True)
+    metadata_df = pd.concat(
+        [mobility_metadata, area_metadata],
+        ignore_index=True,
+        sort=False,
+    )
+
     visitor_counts = load_observed_visitor_counts()
     training_df = apply_observed_visitor_counts(training_df, visitor_counts)
     metadata_df = add_visitor_count_metadata(metadata_df, visitor_counts)
-    mobility_sources = load_optional_mobility_sources()
-    training_df = apply_mobility_sources(training_df, mobility_sources)
-    training_df = scale_scores(training_df)
     training_df = apply_weather(training_df, weather_df)
+    training_df = clear_unobserved_area_proxy_features(training_df)
 
     metadata_df["weather_source_page"] = WEATHER_SOURCE_PAGE_URL if not weather_df.empty else ""
     metadata_df["weather_station_id"] = BUSAN_ASOS_STATION_ID if not weather_df.empty else ""
