@@ -79,7 +79,6 @@ def normalize_location(raw_location: str) -> tuple[str, float, str]:
             best_canonical = canonical
             best_score = score
 
-    # '메인무댜 앞' 같은 한 글자 오타는 통과시키되, 애매한 장소는 기타로 둔다.
     threshold = 0.72 if len(compact) >= 4 else 0.8
     if best_score >= threshold:
         return best_canonical, round(best_score, 6), f"fuzzy:{best_alias}"
