@@ -468,9 +468,9 @@ def predict_at_date(request: DatePredictionRequest) -> dict:
         "data_metadata": metadata,
     }
     return result
-    
+
 # ------------------------------------------------------------
-# 커뮤니티                                    
+# 커뮤니티
 # ------------------------------------------------------------
 
 import os
