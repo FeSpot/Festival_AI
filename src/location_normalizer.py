@@ -14,6 +14,8 @@ CANONICAL_LOCATIONS: dict[str, tuple[str, ...]] = {
         "메인스테이지",
         "main stage",
         "mainstage",
+        "본무대",
+        "주무대",
     ),
     "서브무대 앞": (
         "서브무대 앞",
