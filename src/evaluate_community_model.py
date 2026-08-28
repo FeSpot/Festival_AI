@@ -20,10 +20,16 @@ LABELS = ["여유", "보통", "혼잡", "매우혼잡"]
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="축제 혼잡도 모델 테스트 평가")
-    parser.add_argument("--model-dir", default="models/congestion-klue-bert")
-    parser.add_argument("--test-file", default="data/festival_congestion_test.csv")
-    parser.add_argument("--output-dir", default="evaluation")
+    parser = argparse.ArgumentParser(description="커뮤니티 제보 혼잡도 모델 테스트 평가")
+    parser.add_argument(
+        "--model-dir",
+        default="models/congestion-klue-bert-edge-v2",
+    )
+    parser.add_argument(
+        "--test-file",
+        default="data/community/festival_congestion_test.csv",
+    )
+    parser.add_argument("--output-dir", default="evaluation/community")
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--max-length", type=int, default=128)
     return parser.parse_args()
