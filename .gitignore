@@ -3,5 +3,7 @@ __pycache__/
 *.pyc
 .env
 models/*.joblib
+models/congestion-klue-bert-edge-v2/checkpoint-*/
+evaluation/community/
 data/cache/
 .ipynb_checkpoints/
