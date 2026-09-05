@@ -556,14 +556,6 @@ class LocationNormalizeResponse(BaseModel):
 
 
 class CommunityAnalyzeRequest(BaseModel):
-    location: str = Field(
-        min_length=1,
-        max_length=100,
-        json_schema_extra={
-            "example": "메인 스테이지"
-        },
-    )
-
     text: str = Field(
         min_length=2,
         max_length=500,
@@ -574,10 +566,7 @@ class CommunityAnalyzeRequest(BaseModel):
 
 
 class CommunityAnalyzeResponse(BaseModel):
-    original_location: str
-    normalized_location: str
-    location_confidence: float
-    location_match_method: str
+    keywords: list[str]
     congestion: CommunityPredictResponse
 
 
@@ -697,6 +686,37 @@ def run_community_prediction(
     )
 
 
+COMMUNITY_KEYWORD_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("사람 많음", ("사람이 너무 많", "사람이 많", "사람 많", "인파", "붐비", "북적", "몰려")),
+    ("이동 어려움", ("움직이기 힘", "움직일 수 없", "못 움직", "이동하기 어렵", "이동이 어렵", "지나가기 힘", "통행이 어렵")),
+    ("긴 대기줄", ("줄이 길", "긴 줄", "대기줄", "줄 서", "웨이팅", "대기가 길")),
+    ("입장 지연", ("입장 지연", "입장이 늦", "입장 못", "입장이 막")),
+    ("교통 혼잡", ("차가 막", "교통 체증", "교통 혼잡", "정체", "주차가 어렵", "주차 자리")),
+    ("안전 위험", ("위험", "압사", "넘어질", "밀치", "부딪")),
+    ("혼잡", ("혼잡", "복잡")),
+    ("한산함", ("한산", "널널", "여유", "사람이 없", "사람 없")),
+)
+
+
+def extract_community_keywords(text: str, max_keywords: int = 5) -> list[str]:
+    """제보 문장에서 혼잡 상황을 설명하는 표준 키워드를 추출한다."""
+
+    normalized_text = " ".join(text.strip().lower().split())
+    matches: list[tuple[int, int, str]] = []
+
+    for rule_order, (keyword, expressions) in enumerate(COMMUNITY_KEYWORD_RULES):
+        positions = [
+            normalized_text.find(expression)
+            for expression in expressions
+            if expression in normalized_text
+        ]
+        if positions:
+            matches.append((min(positions), rule_order, keyword))
+
+    matches.sort()
+    return [keyword for _, _, keyword in matches[:max_keywords]]
+
+
 # ------------------------------------------------------------
 # API 1
 # 커뮤니티 문장 혼잡도 분류
@@ -755,7 +775,7 @@ def normalize_community_location(
 # API 3
 # 커뮤니티 제보 통합 분석
 #
-# 장소명 표준화
+# 키워드 추출
 # +
 # 혼잡도 NLP 분석
 # ------------------------------------------------------------
@@ -768,23 +788,11 @@ def normalize_community_location(
 def analyze_community_report(
     request: CommunityAnalyzeRequest,
 ):
-
-    canonical, confidence, method = normalize_location(
-        request.location
-    )
-
     congestion_result = run_community_prediction(
         request.text
     )
 
     return CommunityAnalyzeResponse(
-        original_location=request.location,
-
-        normalized_location=canonical,
-
-        location_confidence=confidence,
-
-        location_match_method=method,
-
+        keywords=extract_community_keywords(request.text),
         congestion=congestion_result,
     )
