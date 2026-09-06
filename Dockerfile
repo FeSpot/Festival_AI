@@ -32,6 +32,7 @@ COPY data/raw/festival_master.csv ./data/raw/festival_master.csv
 COPY data/raw/nearby_places ./data/raw/nearby_places
 COPY data/raw/transit ./data/raw/transit
 COPY --from=model-builder /app/models/congestion_model.joblib ./models/congestion_model.joblib
+COPY models/congestion-klue-bert-edge-v2 ./models/congestion-klue-bert-edge-v2
 
 RUN mkdir -p /app/data/cache \
     && groupadd --system app \
