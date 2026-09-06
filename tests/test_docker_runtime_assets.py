@@ -11,6 +11,10 @@ def test_runtime_image_uses_kst_and_contains_bus_snapshots() -> None:
     assert "ARG DEBIAN_FRONTEND=noninteractive" in dockerfile
     assert "install -y --no-install-recommends tzdata" in dockerfile
     assert "COPY data/raw/transit ./data/raw/transit" in dockerfile
+    assert (
+        "COPY models/congestion-klue-bert-edge-v2 "
+        "./models/congestion-klue-bert-edge-v2"
+    ) in dockerfile
 
 
 def test_compose_pins_kst_even_when_env_file_is_used() -> None:
