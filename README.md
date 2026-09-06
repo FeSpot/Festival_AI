@@ -199,6 +199,49 @@ PARKING_PORTAL_FALLBACK_ENABLED=true
 `hourly_congestion`이 포함됩니다. 이 API의 시간대별 응답에는 축제장
 혼잡도만 포함되고 주변 1km 혼잡도는 포함되지 않습니다.
 
+## 커뮤니티 제보 대표 장소 추출
+
+`POST /api/v1/community/analyze`는 화면에서 입력한 장소 필드가 아니라
+사용자의 제보 설명글 `text`만 받습니다. 설명글에 명시되거나 간접적으로
+표현된 장소를 대표 장소명으로 통일해 반환합니다. 혼잡도는 사용자가 직접
+선택하며, 동일 장소 판단과 제보 통합은 백엔드에서 처리합니다.
+
+```json
+{
+  "text": "메인 무대 앞에 사람이 엄청 많아요"
+}
+```
+
+장소를 추출한 경우의 응답입니다.
+
+```json
+{
+  "representative_location": "메인 무대",
+  "location_extracted": true
+}
+```
+
+장소 정보가 없거나 특정할 수 없는 경우에는 정상 응답으로 `null`을
+반환합니다.
+
+```json
+{
+  "representative_location": null,
+  "location_extracted": false
+}
+```
+
+KLUE-BERT 혼잡도 모델을 사용하는 별도 API는
+`POST /api/v1/congestion/predict`입니다. Docker 이미지를 빌드하기 전에
+`git lfs pull`로 모델을 내려받아야 하며, 배포 서버에는 최신 이미지를
+다시 빌드해야 합니다.
+
+```bash
+git lfs install
+git lfs pull
+docker compose up -d --build
+```
+
 ## 주의
 
 `data/processed/historical_training_data.csv`는 공공데이터포털 부산교통공사 시간대별 승하차인원을 축제별 주변 역 기준으로 변환한 학습 데이터입니다.
