@@ -5,50 +5,63 @@ import src.api as api
 
 
 @pytest.mark.parametrize(
-    ("text", "representative_location"),
+    ("location", "normalized_location"),
     [
-        ("메인 무대 앞에 사람이 엄청 많아요", "메인 무대"),
-        ("매인 스테이지 앞에 사람이 엄청 많아요", "메인 무대"),
-        ("메인무댜 앞쪽은 이동하기 힘들어요", "메인 무대"),
-        ("푸드트럭 있는 곳 사람 많아요", "푸드트럭존"),
-        ("입구 쪽 줄이 엄청 길어요", "입구"),
-        ("화장실 근처는 생각보다 한산해요", "화장실"),
+        ("무대", "메인무대"),
+        ("공연장", "메인무대"),
+        ("메인 스테이지", "메인무대"),
+        ("매인 스테이지", "메인무대"),
+        ("메인무댜", "메인무대"),
+        ("음식 파는 곳", "푸드트럭존"),
+        ("메인 게이트", "입구"),
+        ("화장실 근처", "화장실"),
+        ("차 세우는 곳", "주차장"),
+        ("인포메이션", "안내소"),
+        ("셔틀 타는 곳", "셔틀버스 탑승장"),
     ],
 )
-def test_community_analyze_extracts_representative_location(
-    text,
-    representative_location,
+def test_community_analyze_normalizes_festival_location(
+    location,
+    normalized_location,
 ):
     response = TestClient(api.app).post(
         "/api/v1/community/analyze",
-        json={"text": text},
+        json={
+            "festival_id": "busan_sea_festival",
+            "location": location,
+        },
     )
 
     assert response.status_code == 200
-    assert response.json() == {
-        "representative_location": representative_location,
-        "location_extracted": True,
-    }
+    body = response.json()
+    assert body["festival_id"] == "busan_sea_festival"
+    assert body["original_location"] == location
+    assert body["normalized_location"] == normalized_location
+    assert body["location_matched"] is True
+    assert body["confidence"] > 0
 
 
 @pytest.mark.parametrize(
-    "text",
+    "location",
     [
-        "공연 시작하니까 사람이 갑자기 많아졌어요",
-        "여기 지금 사람 진짜 많아요",
+        "행사장",
+        "바닷가 쪽",
     ],
 )
-def test_community_analyze_returns_null_when_location_is_ambiguous(text):
+def test_community_analyze_returns_null_when_location_is_ambiguous(location):
     response = TestClient(api.app).post(
         "/api/v1/community/analyze",
-        json={"text": text},
+        json={
+            "festival_id": "busan_sea_festival",
+            "location": location,
+        },
     )
 
     assert response.status_code == 200
-    assert response.json() == {
-        "representative_location": None,
-        "location_extracted": False,
-    }
+    body = response.json()
+    assert body["normalized_location"] is None
+    assert body["location_matched"] is False
+    assert body["match_method"] == "unmatched"
 
 
 def test_community_analyze_does_not_load_congestion_model(monkeypatch):
@@ -60,16 +73,46 @@ def test_community_analyze_does_not_load_congestion_model(monkeypatch):
 
     response = TestClient(api.app).post(
         "/api/v1/community/analyze",
-        json={"text": "메인 무대 앞에 사람이 많아요"},
+        json={
+            "festival_id": "busan_sea_festival",
+            "location": "무대",
+        },
     )
 
     assert response.status_code == 200
 
 
-def test_community_analyze_requires_text():
+def test_community_analyze_requires_festival_and_location():
     response = TestClient(api.app).post(
         "/api/v1/community/analyze",
         json={},
     )
 
     assert response.status_code == 422
+
+
+def test_location_normalize_uses_same_festival_rules():
+    response = TestClient(api.app).post(
+        "/api/v1/locations/normalize",
+        json={
+            "festival_id": "busan_sea_festival",
+            "location": "food truck",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["normalized_location"] == "푸드트럭존"
+
+
+def test_unconfigured_festival_is_not_forced_to_another_festival_location():
+    response = TestClient(api.app).post(
+        "/api/v1/community/analyze",
+        json={
+            "festival_id": "unknown_festival",
+            "location": "무대",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["normalized_location"] is None
+    assert response.json()["match_method"] == "unsupported_festival"

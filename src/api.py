@@ -480,9 +480,9 @@ import torch
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 try:
-    from .location_normalizer import extract_representative_location, normalize_location
+    from .location_normalizer import normalize_festival_location
 except ImportError:
-    from location_normalizer import extract_representative_location, normalize_location
+    from location_normalizer import normalize_festival_location
 
 
 # ------------------------------------------------------------
@@ -539,6 +539,11 @@ class CommunityPredictResponse(BaseModel):
 
 
 class LocationNormalizeRequest(BaseModel):
+    festival_id: str = Field(
+        min_length=1,
+        max_length=100,
+        json_schema_extra={"example": "busan_sea_festival"},
+    )
     location: str = Field(
         min_length=1,
         max_length=100,
@@ -549,25 +554,20 @@ class LocationNormalizeRequest(BaseModel):
 
 
 class LocationNormalizeResponse(BaseModel):
+    festival_id: str
     original_location: str
-    normalized_location: str
+    normalized_location: str | None
+    location_matched: bool
     confidence: float
     match_method: str
 
 
-class CommunityAnalyzeRequest(BaseModel):
-    text: str = Field(
-        min_length=2,
-        max_length=500,
-        json_schema_extra={
-            "example": "사람이 너무 많아서 움직이기 힘들어요"
-        },
-    )
+class CommunityAnalyzeRequest(LocationNormalizeRequest):
+    pass
 
 
-class CommunityAnalyzeResponse(BaseModel):
-    representative_location: str | None
-    location_extracted: bool
+class CommunityAnalyzeResponse(LocationNormalizeResponse):
+    pass
 
 
 # ------------------------------------------------------------
@@ -727,14 +727,16 @@ def predict_community_congestion(
 def normalize_community_location(
     request: LocationNormalizeRequest,
 ):
-
-    canonical, confidence, method = normalize_location(
+    canonical, confidence, method = normalize_festival_location(
+        request.festival_id,
         request.location
     )
 
     return LocationNormalizeResponse(
+        festival_id=request.festival_id,
         original_location=request.location,
         normalized_location=canonical,
+        location_matched=canonical is not None,
         confidence=confidence,
         match_method=method,
     )
@@ -744,7 +746,7 @@ def normalize_community_location(
 # API 3
 # 커뮤니티 제보 통합 분석
 #
-# 제보 설명글에서 대표 장소명 추출
+# 사용자가 입력한 장소를 축제별 대표 장소명으로 통일
 # ------------------------------------------------------------
 
 @app.post(
@@ -755,9 +757,16 @@ def normalize_community_location(
 def analyze_community_report(
     request: CommunityAnalyzeRequest,
 ):
-    representative_location = extract_representative_location(request.text)
+    canonical, confidence, method = normalize_festival_location(
+        request.festival_id,
+        request.location,
+    )
 
     return CommunityAnalyzeResponse(
-        representative_location=representative_location,
-        location_extracted=representative_location is not None,
+        festival_id=request.festival_id,
+        original_location=request.location,
+        normalized_location=canonical,
+        location_matched=canonical is not None,
+        confidence=confidence,
+        match_method=method,
     )
