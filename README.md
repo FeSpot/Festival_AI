@@ -199,16 +199,17 @@ PARKING_PORTAL_FALLBACK_ENABLED=true
 `hourly_congestion`이 포함됩니다. 이 API의 시간대별 응답에는 축제장
 혼잡도만 포함되고 주변 1km 혼잡도는 포함되지 않습니다.
 
-## 커뮤니티 제보 대표 장소 추출
+## 커뮤니티 제보 장소 정규화
 
-`POST /api/v1/community/analyze`는 화면에서 입력한 장소 필드가 아니라
-사용자의 제보 설명글 `text`만 받습니다. 설명글에 명시되거나 간접적으로
-표현된 장소를 대표 장소명으로 통일해 반환합니다. 혼잡도는 사용자가 직접
-선택하며, 동일 장소 판단과 제보 통합은 백엔드에서 처리합니다.
+`POST /api/v1/community/analyze`는 `festival_id`와 사용자가 입력한
+`location`을 받습니다. 축제별 장소 별칭과 오타 유사도를 이용해 같은 장소를
+대표 장소명으로 통일합니다. 혼잡도는 사용자가 직접 선택하며, 동일 장소
+판단과 제보 통합은 백엔드에서 처리합니다.
 
 ```json
 {
-  "text": "메인 무대 앞에 사람이 엄청 많아요"
+  "festival_id": "busan_sea_festival",
+  "location": "공연장"
 }
 ```
 
@@ -216,18 +217,26 @@ PARKING_PORTAL_FALLBACK_ENABLED=true
 
 ```json
 {
-  "representative_location": "메인 무대",
-  "location_extracted": true
+  "festival_id": "busan_sea_festival",
+  "original_location": "공연장",
+  "normalized_location": "메인무대",
+  "location_matched": true,
+  "confidence": 1.0,
+  "match_method": "festival_alias"
 }
 ```
 
-장소 정보가 없거나 특정할 수 없는 경우에는 정상 응답으로 `null`을
-반환합니다.
+장소를 특정할 수 없거나 해당 축제의 장소 사전이 아직 없으면 정상 응답으로
+`normalized_location`에 `null`을 반환합니다.
 
 ```json
 {
-  "representative_location": null,
-  "location_extracted": false
+  "festival_id": "busan_sea_festival",
+  "original_location": "행사장",
+  "normalized_location": null,
+  "location_matched": false,
+  "confidence": 0.5,
+  "match_method": "unmatched"
 }
 ```
 
