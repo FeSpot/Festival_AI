@@ -616,10 +616,37 @@ def _truthy(value: object) -> bool:
 
 
 def _is_festival_visitor_eligible_place(item: dict) -> bool:
-    """Fail closed for parking while leaving every non-parking place intact."""
+    """Exclude restricted facilities, preserving transport stops and local shops."""
+
+    category = str(item.get("category") or "").strip().lower()
+    name = re.sub(r"\s+", "", str(item.get("place_name") or ""))
+    # A stop named after an apartment or community office is still useful transit.
+    if (
+        _matches_nearby_category(category, TRANSPORT_CATEGORY_ALIASES)
+        and not _matches_nearby_category(category, PARKING_CATEGORY_ALIASES)
+    ):
+        return True
+
+    if any(token in category for token in (
+        "아파트", "주민센터", "행정복지센터", "경로당", "주거시설",
+    )):
+        return False
+    if name in {
+        "한내마을행복센터",
+        "부산수영구육아종합지원센터랑랑키즈카페",
+        "센텀호텔웨딩홀",
+        "시크릿쥬쥬&또봇프리미엄키즈카페부산센텀점",
+        "모래성키즈카페",
+        "블링워터룸",
+        "세라젬웰라운지부산센텀직영점",
+        "보드랑",
+        "햇살가득공방",
+        "96길보드차트",
+    } or name.endswith(("아파트", "주민센터", "행정복지센터", "경로당")):
+        return False
 
     if not _matches_nearby_category(
-        item.get("category"),
+        category,
         PARKING_CATEGORY_ALIASES,
     ):
         return True
