@@ -221,7 +221,6 @@ PARKING_PORTAL_FALLBACK_ENABLED=true
   "original_location": "공연장",
   "normalized_location": "메인무대",
   "location_matched": true,
-  "confidence": 1.0,
   "match_method": "festival_alias"
 }
 ```
@@ -235,7 +234,6 @@ PARKING_PORTAL_FALLBACK_ENABLED=true
   "original_location": "행사장",
   "normalized_location": null,
   "location_matched": false,
-  "confidence": 0.5,
   "match_method": "unmatched"
 }
 ```

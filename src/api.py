@@ -558,7 +558,6 @@ class LocationNormalizeResponse(BaseModel):
     original_location: str
     normalized_location: str | None
     location_matched: bool
-    confidence: float
     match_method: str
 
 
@@ -727,7 +726,7 @@ def predict_community_congestion(
 def normalize_community_location(
     request: LocationNormalizeRequest,
 ):
-    canonical, confidence, method = normalize_festival_location(
+    canonical, _, method = normalize_festival_location(
         request.festival_id,
         request.location
     )
@@ -737,7 +736,6 @@ def normalize_community_location(
         original_location=request.location,
         normalized_location=canonical,
         location_matched=canonical is not None,
-        confidence=confidence,
         match_method=method,
     )
 
@@ -757,7 +755,7 @@ def normalize_community_location(
 def analyze_community_report(
     request: CommunityAnalyzeRequest,
 ):
-    canonical, confidence, method = normalize_festival_location(
+    canonical, _, method = normalize_festival_location(
         request.festival_id,
         request.location,
     )
@@ -767,6 +765,5 @@ def analyze_community_report(
         original_location=request.location,
         normalized_location=canonical,
         location_matched=canonical is not None,
-        confidence=confidence,
         match_method=method,
     )

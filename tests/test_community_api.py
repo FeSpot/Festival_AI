@@ -38,7 +38,7 @@ def test_community_analyze_normalizes_festival_location(
     assert body["original_location"] == location
     assert body["normalized_location"] == normalized_location
     assert body["location_matched"] is True
-    assert body["confidence"] > 0
+    assert "confidence" not in body
 
 
 @pytest.mark.parametrize(
@@ -102,6 +102,7 @@ def test_location_normalize_uses_same_festival_rules():
 
     assert response.status_code == 200
     assert response.json()["normalized_location"] == "푸드트럭존"
+    assert "confidence" not in response.json()
 
 
 def test_unconfigured_festival_is_not_forced_to_another_festival_location():
