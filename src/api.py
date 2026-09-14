@@ -539,11 +539,6 @@ class CommunityPredictResponse(BaseModel):
 
 
 class LocationNormalizeRequest(BaseModel):
-    festival_id: str = Field(
-        min_length=1,
-        max_length=100,
-        json_schema_extra={"example": "busan_sea_festival"},
-    )
     location: str = Field(
         min_length=1,
         max_length=100,
@@ -554,7 +549,6 @@ class LocationNormalizeRequest(BaseModel):
 
 
 class LocationNormalizeResponse(BaseModel):
-    festival_id: str
     original_location: str
     normalized_location: str | None
     location_matched: bool
@@ -727,12 +721,10 @@ def normalize_community_location(
     request: LocationNormalizeRequest,
 ):
     canonical, _, method = normalize_festival_location(
-        request.festival_id,
         request.location
     )
 
     return LocationNormalizeResponse(
-        festival_id=request.festival_id,
         original_location=request.location,
         normalized_location=canonical,
         location_matched=canonical is not None,
@@ -744,7 +736,7 @@ def normalize_community_location(
 # API 3
 # 커뮤니티 제보 통합 분석
 #
-# 사용자가 입력한 장소를 축제별 대표 장소명으로 통일
+# 사용자가 입력한 장소를 대표 장소명으로 통일
 # ------------------------------------------------------------
 
 @app.post(
@@ -756,12 +748,10 @@ def analyze_community_report(
     request: CommunityAnalyzeRequest,
 ):
     canonical, _, method = normalize_festival_location(
-        request.festival_id,
         request.location,
     )
 
     return CommunityAnalyzeResponse(
-        festival_id=request.festival_id,
         original_location=request.location,
         normalized_location=canonical,
         location_matched=canonical is not None,

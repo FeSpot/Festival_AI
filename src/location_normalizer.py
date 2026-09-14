@@ -216,14 +216,11 @@ def normalize_location(raw_location: str) -> tuple[str, float, str]:
 
 
 def normalize_festival_location(
-    festival_id: str,
     raw_location: str,
 ) -> tuple[str | None, float, str]:
-    """축제별 별칭을 이용해 사용자가 입력한 장소를 대표 장소명으로 통일한다."""
+    """공통 별칭을 이용해 사용자가 입력한 장소를 대표 장소명으로 통일한다."""
 
-    locations = FESTIVAL_LOCATIONS.get(festival_id)
-    if locations is None:
-        return None, 0.0, "unsupported_festival"
+    locations = FESTIVAL_LOCATIONS["busan_sea_festival"]
 
     compact = _compact(raw_location)
     if not compact:
@@ -235,7 +232,7 @@ def normalize_festival_location(
         for alias in (canonical, *location_aliases)
     }
     if compact in aliases:
-        return aliases[compact], 1.0, "festival_alias"
+        return aliases[compact], 1.0, "alias"
 
     contained = [
         (alias, canonical)
