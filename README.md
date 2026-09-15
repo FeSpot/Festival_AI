@@ -166,7 +166,6 @@ PARKING_PORTAL_FALLBACK_ENABLED=true
 
 ```json
 {
-  "festival_id": "busan_sea_festival",
   "date": "2026-08-07",
   "time": "19:00"
 }
@@ -201,14 +200,13 @@ PARKING_PORTAL_FALLBACK_ENABLED=true
 
 ## 커뮤니티 제보 장소 정규화
 
-`POST /api/v1/community/analyze`는 `festival_id`와 사용자가 입력한
-`location`을 받습니다. 축제별 장소 별칭과 오타 유사도를 이용해 같은 장소를
+`POST /api/v1/community/analyze`는 사용자가 입력한
+`location`을 받습니다. 공통 장소 별칭과 오타 유사도를 이용해 같은 장소를
 대표 장소명으로 통일합니다. 혼잡도는 사용자가 직접 선택하며, 동일 장소
 판단과 제보 통합은 백엔드에서 처리합니다.
 
 ```json
 {
-  "festival_id": "busan_sea_festival",
   "location": "공연장"
 }
 ```
@@ -217,25 +215,21 @@ PARKING_PORTAL_FALLBACK_ENABLED=true
 
 ```json
 {
-  "festival_id": "busan_sea_festival",
   "original_location": "공연장",
   "normalized_location": "메인무대",
   "location_matched": true,
-  "confidence": 1.0,
-  "match_method": "festival_alias"
+  "match_method": "alias"
 }
 ```
 
-장소를 특정할 수 없거나 해당 축제의 장소 사전이 아직 없으면 정상 응답으로
+장소를 특정할 수 없으면 정상 응답으로
 `normalized_location`에 `null`을 반환합니다.
 
 ```json
 {
-  "festival_id": "busan_sea_festival",
   "original_location": "행사장",
   "normalized_location": null,
   "location_matched": false,
-  "confidence": 0.5,
   "match_method": "unmatched"
 }
 ```
@@ -270,3 +264,5 @@ docker compose up -d --build
 ```
 
 프로젝트 내부에서는 시작일과 종료일 차이로 `days`를 자동 계산해서 예측에 사용합니다. 따라서 2일, 3일, 10일 축제처럼 기간이 달라도 같은 방식으로 처리합니다.
+
+장소 정규화 요청은 `location` 하나만 받습니다. 백엔드는 소속 축제 정보를 별도로 유지하고, 같은 축제 안에서만 대표 장소명이 같은 제보를 묶어야 합니다. 이 API는 등록된 별칭에 따른 이름 통일이며 실제 위치의 동일성을 보장하지 않습니다.

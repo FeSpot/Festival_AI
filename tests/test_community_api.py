@@ -27,18 +27,17 @@ def test_community_analyze_normalizes_festival_location(
     response = TestClient(api.app).post(
         "/api/v1/community/analyze",
         json={
-            "festival_id": "busan_sea_festival",
             "location": location,
         },
     )
 
     assert response.status_code == 200
     body = response.json()
-    assert body["festival_id"] == "busan_sea_festival"
+    assert "festival_id" not in body
     assert body["original_location"] == location
     assert body["normalized_location"] == normalized_location
     assert body["location_matched"] is True
-    assert body["confidence"] > 0
+    assert "confidence" not in body
 
 
 @pytest.mark.parametrize(
@@ -52,7 +51,6 @@ def test_community_analyze_returns_null_when_location_is_ambiguous(location):
     response = TestClient(api.app).post(
         "/api/v1/community/analyze",
         json={
-            "festival_id": "busan_sea_festival",
             "location": location,
         },
     )
@@ -74,7 +72,6 @@ def test_community_analyze_does_not_load_congestion_model(monkeypatch):
     response = TestClient(api.app).post(
         "/api/v1/community/analyze",
         json={
-            "festival_id": "busan_sea_festival",
             "location": "무대",
         },
     )
@@ -95,24 +92,17 @@ def test_location_normalize_uses_same_festival_rules():
     response = TestClient(api.app).post(
         "/api/v1/locations/normalize",
         json={
-            "festival_id": "busan_sea_festival",
             "location": "food truck",
         },
     )
 
     assert response.status_code == 200
     assert response.json()["normalized_location"] == "푸드트럭존"
+    assert "confidence" not in response.json()
 
 
-def test_unconfigured_festival_is_not_forced_to_another_festival_location():
-    response = TestClient(api.app).post(
-        "/api/v1/community/analyze",
-        json={
-            "festival_id": "unknown_festival",
-            "location": "무대",
-        },
-    )
-
-    assert response.status_code == 200
-    assert response.json()["normalized_location"] is None
-    assert response.json()["match_method"] == "unsupported_festival"
+def test_openapi_requires_only_location():
+    schemas = api.app.openapi()["components"]["schemas"]
+    for name in ("LocationNormalizeRequest", "CommunityAnalyzeRequest"):
+        assert schemas[name]["required"] == ["location"]
+        assert set(schemas[name]["properties"]) == {"location"}
