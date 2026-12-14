@@ -108,13 +108,33 @@ jobs:
           printf 'digest=%s\n' "$digest" >> "$GITHUB_OUTPUT"
 
       - name: Stage AI deployment files on EC2
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SERVER_SSH_KEY }}
-          source: "docker-compose.prod.yml,ai.env"
-          target: "festival-ai/.incoming-${{ github.run_id }}-${{ github.run_attempt }}"
+        shell: bash
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          ssh_files=$(mktemp -d)
+          trap 'rm -f "$ssh_files/key" "$ssh_files/known_hosts"; rmdir "$ssh_files" 2>/dev/null || true' EXIT
+          printf '%s\n' "$SERVER_SSH_KEY" | sed 's/\r$//' > "$ssh_files/key"
+          ssh_options=(
+            -i "$ssh_files/key"
+            -o IdentitiesOnly=yes
+            -o BatchMode=yes
+            -o ConnectTimeout=15
+            -o StrictHostKeyChecking=accept-new
+            -o "UserKnownHostsFile=$ssh_files/known_hosts"
+          )
+          remote="$SERVER_USER@$SERVER_HOST"
+          incoming="festival-ai/.incoming-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          ssh "${ssh_options[@]}" -- "$remote" "umask 077; mkdir -p '$incoming'"
+          if ! scp -p "${ssh_options[@]}" -- docker-compose.prod.yml ai.env "$remote:$incoming/"; then
+            ssh "${ssh_options[@]}" -- "$remote" \
+              "rm -f -- '$incoming/ai.env' '$incoming/docker-compose.prod.yml' && rmdir -- '$incoming'" || true
+            exit 1
+          fi
 
       - name: Pull and start FastAPI on EC2
         uses: appleboy/ssh-action@v1.2.0
