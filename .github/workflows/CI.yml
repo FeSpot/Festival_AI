@@ -29,7 +29,7 @@ jobs:
           git lfs fsck
           test "$(wc -c < models/congestion-klue-bert-edge-v2/model.safetensors)" -gt 1024
 
-      - name: Verify the Docker Hub repository is private
+      - name: Ensure the Docker Hub repository is private
         shell: bash
         env:
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
@@ -46,11 +46,30 @@ jobs:
                 --header 'Content-Type: application/json' --data-binary @- \
                 https://hub.docker.com/v2/auth/token | jq -er .access_token
           )
-          if ! curl --fail --silent --show-error --max-time 30 \
-              --header "Authorization: Bearer $hub_token" \
-              "https://hub.docker.com/v2/namespaces/$DOCKER_USERNAME/repositories/festival-ai" |
-              jq -e '.is_private == true' >/dev/null; then
-            echo "::error::Create a private Docker Hub repository named festival-ai before publishing." >&2
+          repositories="https://hub.docker.com/v2/namespaces/$DOCKER_USERNAME/repositories"
+          repository_json=$(mktemp)
+          trap 'rm -f "$repository_json"' EXIT
+          status=$(curl --silent --show-error --max-time 30 \
+            --header "Authorization: Bearer $hub_token" \
+            --output "$repository_json" --write-out '%{http_code}' "$repositories/festival-ai")
+          if [[ "$status" == '404' ]]; then
+            status=$(jq -nc '{name: "festival-ai", namespace: env.DOCKER_USERNAME, registry: "docker.io", is_private: true}' |
+              curl --silent --show-error --max-time 30 \
+                --header "Authorization: Bearer $hub_token" --header 'Content-Type: application/json' \
+                --data-binary @- --output "$repository_json" --write-out '%{http_code}' "$repositories")
+            if [[ "$status" != '201' ]]; then
+              echo "::notice::Docker Hub repository creation returned HTTP $status. Checking the repository again."
+              status=$(curl --silent --show-error --max-time 30 \
+                --header "Authorization: Bearer $hub_token" \
+                --output "$repository_json" --write-out '%{http_code}' "$repositories/festival-ai")
+            fi
+          fi
+          if [[ "$status" != '200' && "$status" != '201' ]]; then
+            echo "::error::Docker Hub returned HTTP $status. Create a private festival-ai repository in the DOCKER_USERNAME namespace and verify the token can access it." >&2
+            exit 1
+          fi
+          if ! jq -e '.is_private == true' "$repository_json" >/dev/null; then
+            echo "::error::The Docker Hub festival-ai repository must be private." >&2
             exit 1
           fi
 
