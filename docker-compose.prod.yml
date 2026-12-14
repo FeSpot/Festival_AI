@@ -1,0 +1,22 @@
+name: fespot-ai
+
+services:
+  festival-ai:
+    image: ${AI_IMAGE:?Set AI_IMAGE}
+    restart: unless-stopped
+    env_file:
+      - path: ./ai.env
+        format: raw
+    environment:
+      TZ: Asia/Seoul
+    ports:
+      - "${AI_BIND_ADDRESS:-127.0.0.1}:8000:8000"
+    volumes:
+      - festival-ai-cache:/app/data/cache
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+volumes:
+  festival-ai-cache:

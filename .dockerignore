@@ -9,6 +9,8 @@ __pycache__
 *.log
 .env
 .env.*
+.deploy.env
+ai.env
 !.env.example
 .ipynb_checkpoints
 notebooks

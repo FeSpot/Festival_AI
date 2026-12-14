@@ -14,7 +14,9 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+ARG TORCH_INDEX_URL=https://pypi.org/simple
+RUN pip install --index-url "$TORCH_INDEX_URL" 'torch>=2.2.0' \
+    && pip install -r requirements.txt
 
 
 FROM base AS model-builder
@@ -37,9 +39,11 @@ COPY models/congestion-klue-bert-edge-v2 ./models/congestion-klue-bert-edge-v2
 RUN mkdir -p /app/data/cache \
     && groupadd --system app \
     && useradd --system --gid app --home-dir /app app \
-    && chown -R app:app /app
+    && chown app:app /app/data/cache
 
 USER app
+
+RUN --network=none python -c "from src.api import load_community_model; from src.predict import load_model; load_model(); load_community_model()"
 
 EXPOSE 8000
 

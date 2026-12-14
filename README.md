@@ -235,15 +235,46 @@ PARKING_PORTAL_FALLBACK_ENABLED=true
 ```
 
 KLUE-BERT 혼잡도 모델을 사용하는 별도 API는
-`POST /api/v1/congestion/predict`입니다. Docker 이미지를 빌드하기 전에
-`git lfs pull`로 모델을 내려받아야 하며, 배포 서버에는 최신 이미지를
-다시 빌드해야 합니다.
+`POST /api/v1/congestion/predict`입니다. 로컬에서 Docker 이미지를 빌드하기
+전에 `git lfs pull`로 모델을 내려받습니다.
 
 ```bash
 git lfs install
 git lfs pull
 docker compose up -d --build
 ```
+
+## AWS EC2 배포
+
+[`CI.yml`](.github/workflows/CI.yml)은 Git LFS에서 모델을 가져와 혼잡도 모델
+두 개를 검증합니다. 이미지를 Docker Hub에 푸시한 뒤 digest를 해당 CI
+실행의 artifact에 저장합니다. [`CD.yml`](.github/workflows/CD.yml)은 이
+digest로 EC2의 `~/festival-ai`에서 `docker-compose.prod.yml`을 실행하고
+컨테이너 상태를 확인합니다.
+
+PR이 `main`에 병합되거나 `main`에 직접 푸시되면 CI가 시작되고, CI가
+성공하면 CD가 자동으로 이어집니다. 두 파일이 기본 브랜치에 포함되면
+Actions에서 `main`을 선택해 수동으로도 실행할 수 있습니다.
+
+- **CI → Run workflow**는 이미지를 새로 빌드하고 푸시합니다. 성공하면 CD가 자동으로 이어집니다.
+- **CD → Run workflow**는 현재 `main` 커밋의 가장 최근 성공한 CI가 올린 이미지를 재배포합니다. 성공한 CI가 없거나 digest artifact가 만료되었다면 CI를 먼저 실행합니다.
+
+Docker Hub에 `<계정>/festival-ai`를 **Private**으로 만든 뒤 GitHub의
+**Settings → Secrets and variables → Actions**에 아래 값을 등록합니다.
+
+| Secret | 값 |
+| --- | --- |
+| `DOCKER_USERNAME`, `DOCKER_PASSWORD` | Docker Hub 계정명과 private 저장소 읽기·쓰기 액세스 토큰 |
+| `SERVER_HOST`, `SERVER_USER`, `SERVER_SSH_KEY` | EC2 SSH 주소, 로그인 계정, 개인 키 전체 |
+| `AI_ENV_FILE` | [.env.example](.env.example)에 맞춘 여러 줄의 `KEY=value`. 값은 따옴표 없이 입력 |
+| `DOCKER_PULL_TOKEN` | 선택. EC2 전용 Docker Hub 읽기 토큰 |
+| `AI_BIND_ADDRESS` | 선택. VPC 내 다른 호스트에서 호출하는 경우 AI 서버 EC2의 프라이빗 IP |
+
+배포 대상은 Docker Engine과 Docker Compose 2.30 이상이 설치된 x86-64
+EC2입니다. SSH 사용자는 `sudo -n docker`를 실행할 수 있어야 합니다. 배포 후 EC2에서
+`curl -fsS http://127.0.0.1:8000/`으로 기본 구성의 상태를 확인할 수
+있습니다. VPC 프라이빗 IP를 사용하면 해당 주소로 호출하고, EC2 보안
+그룹에서 호출하는 호스트에만 TCP 8000 접근을 허용합니다.
 
 ## 주의
 

@@ -2,6 +2,8 @@
 __pycache__/
 *.pyc
 .env
+.deploy.env
+ai.env
 models/*.joblib
 models/congestion-klue-bert-edge-v2/checkpoint-*/
 evaluation/community/

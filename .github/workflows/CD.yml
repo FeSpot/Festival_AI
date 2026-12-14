@@ -1,0 +1,154 @@
+name: CD
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: festival-ai-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy FastAPI to EC2
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch'))
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - name: Select the successful CI run for main
+        id: ci
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_RUN_ID: ${{ github.event.workflow_run.id }}
+          CI_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          CI_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+
+          if [[ "$GITHUB_EVENT_NAME" == 'workflow_run' ]]; then
+            sha="$CI_HEAD_SHA"
+            run_id="$CI_RUN_ID"
+            run_attempt="$CI_RUN_ATTEMPT"
+          else
+            sha="$GITHUB_SHA"
+            run=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/CI.yml/runs" \
+              -f branch=main -f status=success -f "head_sha=$sha" -F per_page=1 \
+              --jq '(.workflow_runs[0] // empty) | [.id, .run_attempt] | @tsv')
+            if [[ -z "$run" ]]; then
+              echo "::error::Run CI on main first. No successful CI run exists for $sha." >&2
+              exit 1
+            fi
+            read -r run_id run_attempt <<< "$run"
+          fi
+
+          if [[ "$sha" != "$main_sha" ]]; then
+            echo "::error::This CI run is older than the current main commit." >&2
+            exit 1
+          fi
+          if [[ ! "$run_id" =~ ^[0-9]+$ || ! "$run_attempt" =~ ^[0-9]+$ ]]; then
+            echo "::error::The selected CI run does not identify a valid build attempt." >&2
+            exit 1
+          fi
+          printf 'sha=%s\nrun_id=%s\nartifact=festival-ai-image-%s\n' \
+            "$sha" "$run_id" "$run_attempt" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ci.outputs.sha }}
+          persist-credentials: false
+
+      - name: Download the selected CI image digest
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.ci.outputs.artifact }}
+          path: .ci-image
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.ci.outputs.run_id }}
+
+      - name: Check deployment inputs
+        id: image
+        shell: bash
+        env:
+          AI_ENV_FILE: ${{ secrets.AI_ENV_FILE }}
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_PULL_TOKEN || secrets.DOCKER_PASSWORD }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          digest=$(cat .ci-image/image-digest.txt)
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::The CI artifact does not contain a valid image digest." >&2
+            exit 1
+          fi
+          for secret in AI_ENV_FILE DOCKER_USERNAME DOCKER_PASSWORD SERVER_HOST SERVER_USER SERVER_SSH_KEY; do
+            if [[ -z "${!secret}" ]]; then
+              echo "::error::Missing GitHub Actions secret: $secret." >&2
+              exit 1
+            fi
+          done
+          umask 077
+          printf '%s\n' "$AI_ENV_FILE" | sed 's/\r$//' > ai.env
+          printf 'digest=%s\n' "$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Stage AI deployment files on EC2
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          source: "docker-compose.prod.yml,ai.env"
+          target: "festival-ai/.incoming-${{ github.run_id }}-${{ github.run_attempt }}"
+
+      - name: Pull and start FastAPI on EC2
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_PULL_TOKEN || secrets.DOCKER_PASSWORD }}
+          AI_IMAGE: docker.io/${{ secrets.DOCKER_USERNAME }}/festival-ai@${{ steps.image.outputs.digest }}
+          AI_BIND_ADDRESS: ${{ secrets.AI_BIND_ADDRESS }}
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          command_timeout: 20m
+          envs: DOCKER_USERNAME,DOCKER_PASSWORD,AI_IMAGE,AI_BIND_ADDRESS,GITHUB_RUN_ID,GITHUB_RUN_ATTEMPT
+          script: |
+            set -eu
+            cd "$HOME/festival-ai"
+            incoming=".incoming-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            umask 077
+            DOCKER_CONFIG=$(mktemp -d)
+            export DOCKER_CONFIG
+            trap 'rm -f "$incoming/ai.env" "$incoming/.deploy.env" "$incoming/docker-compose.prod.yml" "$DOCKER_CONFIG/config.json"; rmdir "$incoming" "$DOCKER_CONFIG" 2>/dev/null || true' EXIT
+
+            printf 'AI_IMAGE=%s\nAI_BIND_ADDRESS=%s\n' "$AI_IMAGE" "${AI_BIND_ADDRESS:-127.0.0.1}" > "$incoming/.deploy.env"
+            chmod 600 "$incoming/ai.env"
+            if ! sudo -n docker --config "$DOCKER_CONFIG" compose -f "$incoming/docker-compose.prod.yml" --env-file "$incoming/.deploy.env" config --quiet 2>/dev/null; then
+              echo "Invalid AI deployment configuration. Check AI_ENV_FILE and Docker Compose 2.30+." >&2
+              exit 1
+            fi
+
+            printf '%s' "$DOCKER_PASSWORD" | sudo -n docker --config "$DOCKER_CONFIG" login --username "$DOCKER_USERNAME" --password-stdin
+            sudo -n docker --config "$DOCKER_CONFIG" pull "$AI_IMAGE"
+
+            mv "$incoming/ai.env" ai.env
+            mv "$incoming/.deploy.env" .deploy.env
+            mv "$incoming/docker-compose.prod.yml" docker-compose.prod.yml
+            sudo -n docker --config "$DOCKER_CONFIG" compose --env-file .deploy.env -f docker-compose.prod.yml up -d --wait --wait-timeout 180
