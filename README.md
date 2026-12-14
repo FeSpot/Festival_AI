@@ -268,13 +268,12 @@ Docker Hub에 `<계정>/festival-ai`를 **Private**으로 만든 뒤 GitHub의
 | `SERVER_HOST`, `SERVER_USER`, `SERVER_SSH_KEY` | EC2 SSH 주소, 로그인 계정, 개인 키 전체 |
 | `AI_ENV_FILE` | [.env.example](.env.example)에 맞춘 여러 줄의 `KEY=value`. 값은 따옴표 없이 입력 |
 | `DOCKER_PULL_TOKEN` | 선택. EC2 전용 Docker Hub 읽기 토큰 |
-| `AI_BIND_ADDRESS` | 선택. VPC 내 다른 호스트에서 호출하는 경우 AI 서버 EC2의 프라이빗 IP |
 
 배포 대상은 Docker Engine과 Docker Compose 2.30 이상이 설치된 x86-64
-EC2입니다. SSH 사용자는 `sudo -n docker`를 실행할 수 있어야 합니다. 배포 후 EC2에서
-`curl -fsS http://127.0.0.1:8000/`으로 기본 구성의 상태를 확인할 수
-있습니다. VPC 프라이빗 IP를 사용하면 해당 주소로 호출하고, EC2 보안
-그룹에서 호출하는 호스트에만 TCP 8000 접근을 허용합니다.
+EC2입니다. SSH 사용자는 `sudo -n docker`를 실행할 수 있어야 합니다.
+Docker Compose는 호스트의 모든 인터페이스에 TCP 8000 포트를 공개합니다.
+EC2 보안 그룹의 인바운드 규칙에서 AI 서버를 호출할 대상에만 TCP 8000 접근을 허용합니다.
+배포 후 EC2에서 `curl -fsS http://127.0.0.1:8000/`으로 서버 상태를 확인할 수 있습니다.
 
 ## 주의
 

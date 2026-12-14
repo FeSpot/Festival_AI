@@ -142,13 +142,12 @@ jobs:
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
           DOCKER_PASSWORD: ${{ secrets.DOCKER_PULL_TOKEN || secrets.DOCKER_PASSWORD }}
           AI_IMAGE: docker.io/${{ secrets.DOCKER_USERNAME }}/festival-ai@${{ steps.image.outputs.digest }}
-          AI_BIND_ADDRESS: ${{ secrets.AI_BIND_ADDRESS }}
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           command_timeout: 20m
-          envs: DOCKER_USERNAME,DOCKER_PASSWORD,AI_IMAGE,AI_BIND_ADDRESS,GITHUB_RUN_ID,GITHUB_RUN_ATTEMPT
+          envs: DOCKER_USERNAME,DOCKER_PASSWORD,AI_IMAGE,GITHUB_RUN_ID,GITHUB_RUN_ATTEMPT
           script: |
             set -eu
             cd "$HOME/festival-ai"
@@ -158,7 +157,7 @@ jobs:
             export DOCKER_CONFIG
             trap 'rm -f "$incoming/ai.env" "$incoming/.deploy.env" "$incoming/docker-compose.prod.yml" "$DOCKER_CONFIG/config.json"; rmdir "$incoming" "$DOCKER_CONFIG" 2>/dev/null || true' EXIT
 
-            printf 'AI_IMAGE=%s\nAI_BIND_ADDRESS=%s\n' "$AI_IMAGE" "${AI_BIND_ADDRESS:-127.0.0.1}" > "$incoming/.deploy.env"
+            printf 'AI_IMAGE=%s\n' "$AI_IMAGE" > "$incoming/.deploy.env"
             chmod 600 "$incoming/ai.env"
             if ! sudo -n docker --config "$DOCKER_CONFIG" compose -f "$incoming/docker-compose.prod.yml" --env-file "$incoming/.deploy.env" config --quiet 2>/dev/null; then
               echo "Invalid AI deployment configuration. Check AI_ENV_FILE and Docker Compose 2.30+." >&2
