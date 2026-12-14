@@ -347,6 +347,8 @@ def _festival_from_tourapi(
         max_pages=5,
     )
     supported = keep_supported_festivals(festivals)
+    if supported.empty:
+        return None
     matched = supported[supported["festival_id"] == festival_id]
     if matched.empty:
         return None

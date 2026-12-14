@@ -69,6 +69,20 @@ def test_extract_kma_weather_filters_event_period_and_parses_rain():
     ]
 
 
+def test_empty_tourapi_result_uses_local_festival(monkeypatch, tmp_path):
+    monkeypatch.setattr(live_data, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(live_data, "TOUR_API_KEY", "test")
+    monkeypatch.setattr(
+        live_data, "search_festivals", lambda *args, **kwargs: pd.DataFrame()
+    )
+    monkeypatch.setattr(live_data, "load_local_festival", lambda _: dict(FESTIVAL))
+
+    festival, metadata = live_data.get_live_festival("busan_sea_festival")
+
+    assert festival == FESTIVAL
+    assert metadata["source"] == "local_master"
+
+
 def test_live_builder_uses_local_fallback_and_marks_estimates(
     monkeypatch,
     tmp_path,
