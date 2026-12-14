@@ -2,9 +2,18 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pandas as pd
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    FiniteFloat,
+    field_validator,
+    model_validator,
+)
 
 try:
     from .config import (
@@ -286,6 +295,80 @@ class DatePredictionRequest(BaseModel):
         return parse_festival_date(value, "date").strftime("%Y-%m-%d")
 
 
+class PredictionOutput(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+
+class Congestion(PredictionOutput):
+    score: FiniteFloat
+    level: str
+
+
+class NearbyPlaceOutput(PredictionOutput):
+    place_name: str
+    category: str
+    distance_m: float
+    score: FiniteFloat | None
+    level: str
+
+
+class NearbySummary(PredictionOutput):
+    radius_m: int
+    place_count: int
+    average_score: FiniteFloat | None
+    expected_relative_congestion_index: FiniteFloat | None
+    level: str
+
+
+class NearbyCategory(PredictionOutput):
+    category: str
+    place_count: int
+    average_score: FiniteFloat | None
+    level: str
+    places: list[NearbyPlaceOutput]
+
+
+class NearbyCategories(PredictionOutput):
+    restaurants: NearbyCategory
+    cafes: NearbyCategory
+    parking_lots: NearbyCategory
+
+
+class TimePredictionResponse(PredictionOutput):
+    festival_id: str
+    festival_name: str
+    date: str
+    time: str
+    time_range: str
+    festival_congestion: Congestion
+    nearby_1km_summary: NearbySummary
+    nearby_1km_congestion: list[NearbyPlaceOutput]
+    nearby_1km_category_congestion: NearbyCategories
+    data_metadata: dict[str, Any]
+
+
+class RecommendedArrival(PredictionOutput):
+    time: str
+    time_range: str
+    main_event_time: str
+    expected_congestion: Congestion
+    reason: str
+
+
+class HourlyCongestion(PredictionOutput):
+    time: str
+    festival_congestion: Congestion
+
+
+class DatePredictionResponse(PredictionOutput):
+    festival_id: str
+    festival_name: str
+    date: str
+    recommended_arrival: RecommendedArrival
+    hourly_congestion: list[HourlyCongestion]
+    data_metadata: dict[str, Any]
+
+
 @app.get("/")
 def root() -> dict:
     return {"message": "Festival Congestion AI 서버가 실행 중입니다."}
@@ -323,7 +406,7 @@ def predict_auto(request: AutoPredictionRequest) -> dict:
     return result
 
 
-@app.post("/predict/time")
+@app.post("/predict/time", response_model=TimePredictionResponse)
 def predict_at_time(request: TimePredictionRequest) -> dict:
     festival, nearby_places, metadata = build_live_prediction_input(
         request.festival_id,
@@ -374,7 +457,7 @@ def predict_at_time(request: TimePredictionRequest) -> dict:
     )
     if requested_slot is None:
         raise HTTPException(
-            status_code=400,
+            status_code=500,
             detail="요청한 날짜와 시간대의 예측 결과를 생성할 수 없습니다.",
         )
 
@@ -395,7 +478,7 @@ def predict_at_time(request: TimePredictionRequest) -> dict:
     return result
 
 
-@app.post("/predict/date")
+@app.post("/predict/date", response_model=DatePredictionResponse)
 def predict_at_date(request: DatePredictionRequest) -> dict:
     festival_id = next(
         festival_id
@@ -441,7 +524,7 @@ def predict_at_date(request: DatePredictionRequest) -> dict:
     ]
     if recommendation is None or not hourly_slots:
         raise HTTPException(
-            status_code=400,
+            status_code=500,
             detail="요청한 날짜의 추천 시간과 혼잡도를 생성할 수 없습니다.",
         )
 
